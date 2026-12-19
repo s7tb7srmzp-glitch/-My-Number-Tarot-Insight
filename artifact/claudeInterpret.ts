@@ -1,0 +1,229 @@
+/**
+ * Claude 앱(아티팩트) 버전의 AI 호출.
+ *
+ * 깃허브 페이지 버전(src/lib/interpretClient.ts)은 사용자의 Anthropic API 키로 직접 호출하지만,
+ * 이 버전은 Claude 앱의 `sample` 기능으로 "지금 보고 있는 사람의 Claude 계정"에 묻는다.
+ * API 키가 필요 없고, 사용량은 그 사람의 Claude 요금제에서 차감된다.
+ *
+ * 프롬프트·검수기·폴백은 기존 코드를 그대로 쓴다.
+ */
+import { computeAllCards } from "@/lib/numerology";
+import { SYSTEM_PROMPT, buildReportToolForInput, buildUserPrompt } from "@/lib/prompt";
+import { buildFallbackNarrative } from "@/lib/fallbackNarrative";
+import { findReportIssues } from "@/lib/reportValidator";
+import type { AllCardsResult } from "@/lib/numerology";
+import type { IntakeInput, InterpretResponse, NarrativeSection } from "@/lib/types";
+
+export type InterpretResult = InterpretResponse & { cards: AllCardsResult };
+
+type Turn = { role: "user" | "assistant"; content: string };
+type SampleFn = (
+  input: Turn[],
+  options: {
+    modelTier?: "default" | "complex" | "quick";
+    cache?: boolean;
+    signal?: AbortSignal;
+    onText?: (u: { text: string; delta: string }) => void;
+  }
+) => Promise<{ text: string; truncated: boolean }>;
+type SampleError = { code: string; message: string; text?: string };
+
+declare global {
+  interface Window {
+    claude?: { use: (name: string) => Promise<unknown> };
+  }
+}
+
+/** 검수기에서 문제가 나왔을 때 다시 쓰게 하는 최대 횟수 */
+const MAX_REWRITES = 2;
+
+export async function getSample(): Promise<SampleFn | null> {
+  try {
+    return ((await window.claude?.use("sample")) as SampleFn | null) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function isValidReport(
+  value: unknown
+): value is { sections: NarrativeSection[]; closing: string; summary?: unknown; actions?: unknown } {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  if (!Array.isArray(v.sections) || v.sections.length === 0) return false;
+  if (typeof v.closing !== "string" || !v.closing.trim()) return false;
+  return v.sections.every(
+    (s) =>
+      s &&
+      typeof s === "object" &&
+      typeof (s as NarrativeSection).heading === "string" &&
+      (s as NarrativeSection).heading.trim() !== "" &&
+      typeof (s as NarrativeSection).body === "string" &&
+      (s as NarrativeSection).body.trim() !== ""
+  );
+}
+
+function cleanList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const list = value
+    .filter((v): v is string => typeof v === "string" && v.trim() !== "")
+    .map((v) => v.trim());
+  return list.length ? list.slice(0, 3) : undefined;
+}
+
+/** 답에서 JSON 하나를 꺼낸다: 전체 → 코드 블록 → 첫 { 부터 마지막 } 까지 */
+function parseJson(text: string): unknown {
+  const tries = [text.trim()];
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fence) tries.push(fence[1].trim());
+  const a = text.indexOf("{");
+  const b = text.lastIndexOf("}");
+  if (a >= 0 && b > a) tries.push(text.slice(a, b + 1));
+  for (const t of tries) {
+    try {
+      return JSON.parse(t);
+    } catch {
+      /* 다음 방법 */
+    }
+  }
+  return null;
+}
+
+function formatInstruction(input: IntakeInput): string {
+  const schema = buildReportToolForInput(input).input_schema;
+  return `[제출 형식 — 이 환경에서는 submit_report 도구가 없습니다]
+위에서 "submit_report로 제출"이라고 한 부분은 아래 JSON 하나로 답하는 것으로 대신합니다.
+JSON 앞뒤에 다른 글을 쓰지 말고, 아래 스키마에 맞는 JSON 객체 하나만 답하세요.
+본문(body) 안에서는 큰따옴표 대신 작은따옴표나 홑낫표를 쓰세요.
+
+${JSON.stringify(schema)}`;
+}
+
+export function describeSampleError(e: unknown): string {
+  const code = (e as SampleError)?.code;
+  switch (code) {
+    case "not_granted":
+      return "Claude 사용을 허락하지 않아 AI 리포트를 만들 수 없었어요. 다시 시도하면 허락 창이 다시 떠요.";
+    case "sampling_disabled":
+    case "capability_disabled":
+    case "not_declared":
+    case "capability_removed":
+      return "이 화면에서는 Claude를 부를 수 없어요. claude.ai나 Claude 앱에서 열어주세요.";
+    case "rate_limited":
+      return (e as SampleError & { reason?: string }).reason === "usage_limit"
+        ? "Claude 사용량 한도에 도달했어요. 한도가 풀린 뒤 다시 시도해주세요."
+        : "요청이 몰려 잠시 제한됐어요. 조금 뒤에 다시 시도해주세요.";
+    case "session_expired":
+      return "로그인이 만료됐어요. Claude에 다시 로그인한 뒤 시도해주세요.";
+    case "refused":
+      return "Claude가 이 요청에 답하지 않았어요. 질문 문구를 바꿔서 다시 시도해주세요.";
+    case "prompt_too_large":
+      return "요청이 너무 길어요. 질문을 줄여주세요.";
+    case "truncated":
+      return "리포트가 너무 길어져 도중에 잘렸어요. 다시 시도해주세요.";
+    case "bad_format":
+      return "AI 답이 리포트 형식이 아니었어요. 다시 시도해주세요.";
+    default:
+      return "Claude 연결 중 일시적인 문제가 생겼어요. 다시 시도해주세요.";
+  }
+}
+
+export type Progress = { phase: "writing" | "rewriting"; attempt: number; chars: number; issues?: number };
+
+export async function getInterpretationViaClaude(
+  rawInput: IntakeInput,
+  onProgress: (p: Progress) => void,
+  signal: AbortSignal
+): Promise<InterpretResult> {
+  const input: IntakeInput =
+    rawInput.edition === "lite" ? { ...rawInput, questions: [] } : rawInput;
+  const consultDate = input.consultDate ? new Date(input.consultDate) : new Date();
+  const cards = computeAllCards(input.birth, consultDate);
+
+  const sample = await getSample();
+  if (!sample) {
+    return {
+      cards,
+      ...buildFallbackNarrative(input, cards),
+      aiFailureReason: "Claude 앱 밖에서 열려서 AI를 부를 수 없어요. 기본 문장으로 만들었어요.",
+    };
+  }
+
+  const turns: Turn[] = [
+    {
+      role: "user",
+      content: `${SYSTEM_PROMPT}\n\n---\n\n${buildUserPrompt(input, cards)}\n\n---\n\n${formatInstruction(input)}`,
+    },
+  ];
+
+  const ask = async (phase: Progress["phase"], attempt: number, issues?: number) => {
+    const { text, truncated } = await sample(turns, {
+      modelTier: "default",
+      cache: false,
+      signal,
+      onText: ({ text: t }) => onProgress({ phase, attempt, chars: t.length, issues }),
+    });
+    if (truncated) throw { code: "truncated", message: "truncated" };
+    const report = parseJson(text);
+    if (!isValidReport(report)) throw { code: "bad_format", message: "bad format" };
+    return { text, report };
+  };
+
+  const contextWords = [input.name, input.occupation ?? "", ...input.questions];
+  const check = (r: { sections: NarrativeSection[]; closing: string; summary?: unknown; actions?: unknown }) =>
+    findReportIssues(r.sections, r.closing, cards, contextWords, {
+      summary: cleanList(r.summary),
+      actions: cleanList(r.actions),
+      age: input.age,
+      occupation: input.occupation,
+    });
+
+  try {
+    onProgress({ phase: "writing", attempt: 0, chars: 0 });
+    let { text, report } = await ask("writing", 0);
+    let issues = check(report);
+
+    for (let attempt = 1; attempt <= MAX_REWRITES && issues.length > 0; attempt++) {
+      try {
+        turns.push(
+          { role: "assistant", content: text },
+          {
+            role: "user",
+            content:
+              "제출된 리포트에서 다음 문제가 발견됐어요. 문제가 된 문장만 고치고 나머지 내용과 분량은 유지한 채, " +
+              "3줄 요약과 실천 항목까지 포함한 리포트 전체를 같은 JSON 형식으로 다시 답해주세요.\n- " +
+              issues.join("\n- "),
+          }
+        );
+        onProgress({ phase: "rewriting", attempt, chars: 0, issues: issues.length });
+        const retry = await ask("rewriting", attempt, issues.length);
+        const retryIssues = check(retry.report);
+        if (retryIssues.length > issues.length) break;
+        ({ text, report } = retry);
+        issues = retryIssues;
+      } catch (retryError) {
+        if ((retryError as SampleError)?.code === "cancelled") throw retryError;
+        console.error("자동 수정 재요청 실패, 이전 결과를 사용합니다:", retryError);
+        break;
+      }
+    }
+
+    return {
+      cards,
+      sections: report.sections,
+      closing: report.closing,
+      summary: cleanList(report.summary),
+      actions: cleanList(report.actions),
+      usedAI: true,
+      qualityWarnings: issues.length ? issues : undefined,
+    };
+  } catch (error) {
+    if ((error as SampleError)?.code === "cancelled") throw error;
+    console.error("AI 해석 생성 실패, 기본 문장으로 대체합니다:", error);
+    return {
+      cards,
+      ...buildFallbackNarrative(input, cards),
+      aiFailureReason: describeSampleError(error),
+    };
+  }
+}

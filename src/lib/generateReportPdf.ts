@@ -3,7 +3,14 @@
 import type { AllCardsResult } from "@/lib/numerology";
 import type { IntakeInput, NarrativeSection } from "@/lib/types";
 
-export async function downloadReportPdf(
+export function reportPdfFileName(input: IntakeInput): string {
+  const nameForFile = input.name?.trim() ? input.name.trim() : "상담리포트";
+  const editionTag = input.edition === "lite" ? "_라이트" : "";
+  return `${nameForFile}_수비학타로상담리포트${editionTag}.pdf`;
+}
+
+/** PDF를 만들어 Blob으로 돌려준다 (저장 방식은 호출하는 쪽이 정한다). */
+export async function buildReportPdfBlob(
   input: IntakeInput,
   cards: AllCardsResult,
   sections: NarrativeSection[],
@@ -26,14 +33,22 @@ export async function downloadReportPdf(
     actions,
   }) as Parameters<typeof pdf>[0];
 
-  const blob = await pdf(element).toBlob();
-  const url = URL.createObjectURL(blob);
-  const nameForFile = input.name?.trim() ? input.name.trim() : "상담리포트";
+  return pdf(element).toBlob();
+}
 
+export async function downloadReportPdf(
+  input: IntakeInput,
+  cards: AllCardsResult,
+  sections: NarrativeSection[],
+  closing: string,
+  summary?: string[],
+  actions?: string[]
+) {
+  const blob = await buildReportPdfBlob(input, cards, sections, closing, summary, actions);
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  const editionTag = input.edition === "lite" ? "_라이트" : "";
-  a.download = `${nameForFile}_수비학타로상담리포트${editionTag}.pdf`;
+  a.download = reportPdfFileName(input);
   document.body.appendChild(a);
   a.click();
   a.remove();
