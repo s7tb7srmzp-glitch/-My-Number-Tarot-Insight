@@ -151,6 +151,20 @@ const GUARANTEES = [
   /(실패|이별|손해|손실|사고|이혼|파산)[^.!?\n]{0,12}(하게 될|겪게 될|당하게 될)/,
 ];
 
+/** 어느 리포트에나 습관처럼 붙는 일반적인 자기계발 조언 (카드 조합과 상관없이 쓰이는 문장) */
+const GENERIC_ADVICE: [RegExp, string][] = [
+  [/(큰|중요한)\s?(지출|결정|소비|선택)[^.!?\n]{0,14}(미루|하루|며칠|시간을\s?두|묵)/, "큰 결정·지출을 미루라는 조언"],
+  [/(하루|며칠|이틀)\s?(정도\s?)?(시간을\s?)?(두|미루|쉬|지난)/, "하루·며칠 시간을 두라는 조언"],
+  [/마음을\s?(돌아|들여다|살펴)/, "마음을 돌아보라는 조언"],
+  [/우선순위/, "우선순위 정하기"],
+  [/나만을\s?위한\s?시간|나를\s?위한\s?시간/, "나만을 위한 시간 갖기"],
+  [/시간을\s?두고\s?(다시\s?)?(검토|확인|생각)/, "시간을 두고 다시 검토하기"],
+  [/(충분히|푹)\s?(쉬|휴식)/, "충분히 쉬라는 조언"],
+];
+
+/** 카드 자료에 근거가 없으면 임의로 덧붙이지 않는 주제(건강·금전·생활) */
+const OFF_TOPIC_WORDS = ["건강", "수면", "운동", "식사", "식단", "병원", "지출", "소비", "저축", "투자", "재정", "금전", "돈", "생활 습관", "생활습관"];
+
 /** 라이트에는 올해카드만 있다 */
 const OTHER_YEAR_CARDS = /(작년|내년|내후년)\s?(의\s?)?(카드|해)(?![가-힣])/;
 
@@ -330,6 +344,23 @@ export function findLiteIssues(
     issues.push(
       `내담자가 알려주지 않은 직업·분야 이름("${careerHit}")이 나와요. 직업 이름 대신 "혼자 집중할 수 있는 환경"처럼 일하는 환경의 성격으로 써주세요.`
     );
+  }
+
+  // 8-2) 카드와 상관없는 일반 조언·주제 (건강, 금전, 생활 조언은 카드 자료에 있을 때만)
+  for (const [re, label] of GENERIC_ADVICE) {
+    if (re.test(allText)) {
+      issues.push(`"${label}"은 어느 리포트에나 붙는 일반적인 조언이에요. 이 카드 조합에서만 나올 수 있는 구체적인 행동이나 상황으로 바꿔주세요.`);
+    }
+  }
+  const cardText = [cards.personality, cards.soul, cards.thisYear]
+    .map((id) => {
+      const c = getCardById(id);
+      return [c.keywords.join(" "), c.traits.join(" "), c.advice, c.yearCardTheme.title, c.yearCardTheme.keyPoints.join(" ")].join(" ");
+    })
+    .join(" ");
+  const offTopic = OFF_TOPIC_WORDS.find((w) => allText.includes(w) && !cardText.includes(w) && !input.questions.join(" ").includes(w));
+  if (offTopic) {
+    issues.push(`"${offTopic}" 이야기는 이 카드들의 의미에서 나온 내용이 아니에요. 카드와 직접 관련 없는 건강·금전·생활 조언은 빼주세요.`);
   }
 
   // 9) 실천 사항: 서로 다르고, 카드 조언 문장을 그대로 베끼지 않는다

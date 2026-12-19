@@ -3,6 +3,7 @@ import { getCardById } from "@/lib/cardData";
 import { COUNSELOR_INFO, DISCLAIMER, LITE_NEXT_STEP } from "@/lib/brand";
 import { personalYearPeriod } from "@/lib/prompt";
 import { withBasePath } from "@/lib/basePath";
+import { CARD_SYMBOL_MEANING } from "@/lib/cardSymbols";
 import { ROLE_PERSONALITY, ROLE_SOUL } from "@/lib/liteReport";
 import type { AllCardsResult } from "@/lib/numerology";
 import type { IntakeInput, LiteReport } from "@/lib/types";
@@ -70,11 +71,11 @@ const s = StyleSheet.create({
   summaryTag: { fontSize: 12.5, fontWeight: "bold", color: ROSE_DARK, marginBottom: 4 },
   summaryText: { fontSize: 17, color: INK_DEEP, lineHeight: 1.65 },
   cardRow: { flexDirection: "row", gap: 22, justifyContent: "center", marginTop: 6 },
-  cardCol: { width: "25%", alignItems: "center" },
+  cardCol: { width: "20%", alignItems: "center" },
   cardRole: { fontSize: 13, color: ROSE_DARK, marginBottom: 4 },
   cardImg: { width: "100%", aspectRatio: 0.62, borderRadius: 4 },
   cardName: { fontSize: 14, marginTop: 5, textAlign: "center", fontWeight: "bold" },
-  roleText: { fontSize: 12.5, color: INK_SOFT, lineHeight: 1.6, marginTop: 5, textAlign: "center" },
+  roleText: { fontSize: 12, color: INK_SOFT, lineHeight: 1.5, marginTop: 4, textAlign: "center" },
   imageryBox: {
     borderWidth: 1,
     borderColor: SAND_LINE,
@@ -83,7 +84,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     marginTop: 14,
   },
-  imageryText: { fontSize: 13, color: INK, lineHeight: 1.55 },
+  imageryText: { fontSize: 12.5, color: INK, lineHeight: 1.5 },
   kwRow: { flexDirection: "row", gap: 12, marginTop: 6 },
   kwBox: { flex: 1, borderWidth: 1, borderColor: SAND_LINE, backgroundColor: "#FFFFFF", padding: 11 },
   kwBoxCaution: { flex: 1, borderWidth: 1, borderColor: "#E6C9C4", backgroundColor: PINK_BG, padding: 11 },
@@ -173,6 +174,9 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
   const so = getCardById(cards.soul);
   const y = getCardById(cards.thisYear);
   const same = cards.personality === cards.soul;
+  // 카드 설명이 긴 조합이면 카드 그림을 조금 줄여 한 쪽에 맞춘다.
+  const descLen = [p, so].filter((c, i, a) => a.indexOf(c) === i).reduce((n, c) => n + c.imagery.length + (CARD_SYMBOL_MEANING[c.id]?.length ?? 0), 0);
+  const cardW = descLen > 330 ? "12%" : "20%";
   const period = personalYearPeriod(cards.anchorYear, input.birth.month, input.birth.day);
   const birthdayLabel = `${input.birth.month}월 ${input.birth.day}일`;
 
@@ -202,7 +206,7 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
           sub={`생년월일 ${input.birth.year}.${input.birth.month}.${input.birth.day}  ·  상담 기준일 ${input.consultDate}`}
         />
         <View style={s.cardRow}>
-          <View style={s.cardCol}>
+          <View style={[s.cardCol, { width: cardW }]}>
             <Text style={s.cardRole}>성격카드</Text>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf/renderer Image, not an HTML img */}
             <Image src={withBasePath(p.image)} style={s.cardImg} />
@@ -210,7 +214,7 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
               {p.id}. {p.nameKo}
             </Text>
           </View>
-          <View style={s.cardCol}>
+          <View style={[s.cardCol, { width: cardW }]}>
             <Text style={s.cardRole}>영혼카드</Text>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf/renderer Image, not an HTML img */}
             <Image src={withBasePath(so.image)} style={s.cardImg} />
@@ -220,24 +224,23 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
           </View>
         </View>
         <View style={{ flexDirection: "row", gap: 22, justifyContent: "center" }}>
-          <View style={{ width: "40%" }}>
+          <View style={{ width: descLen > 330 ? "46%" : "44%" }}>
             <Text style={s.roleText}>{ROLE_PERSONALITY}</Text>
           </View>
-          <View style={{ width: "40%" }}>
+          <View style={{ width: descLen > 330 ? "46%" : "44%" }}>
             <Text style={s.roleText}>{ROLE_SOUL}</Text>
           </View>
         </View>
         <View style={s.imageryBox} wrap={false}>
-          <Text style={s.calloutLabel}>카드 그림</Text>
-          <Text style={s.imageryText}>
-            {same ? `${p.nameKo}: ${p.imagery}` : `${p.nameKo}: ${p.imagery}\n${so.nameKo}: ${so.imagery}`}
-          </Text>
-          <Text style={[s.calloutLabel, { marginTop: 6 }]}>키워드</Text>
-          <Text style={s.imageryText}>
-            {same
-              ? p.keywords.join(" · ")
-              : `${p.nameKo}  ${p.keywords.join(" · ")}\n${so.nameKo}  ${so.keywords.join(" · ")}`}
-          </Text>
+          {(same ? [p] : [p, so]).map((c, i) => (
+            <View key={c.id} style={i > 0 ? { marginTop: 8 } : undefined}>
+              <Text style={s.calloutLabel}>
+                {`${same ? "" : (i === 0 ? "성격카드 " : "영혼카드 ")}${c.nameKo}  ·  ${c.keywords.join(" · ")}`}
+              </Text>
+              <Text style={s.imageryText}>{c.imagery}</Text>
+              <Text style={[s.imageryText, { color: ROSE_DARK, marginTop: 2 }]}>{CARD_SYMBOL_MEANING[c.id]}</Text>
+            </View>
+          ))}
         </View>
         <PageNo />
       </Page>
@@ -266,7 +269,7 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
           전날까지가 한 해예요.
         </Text>
         <View style={{ alignItems: "center" }}>
-          <View style={{ width: "25%", alignItems: "center" }}>
+          <View style={{ width: "17%", alignItems: "center" }}>
             <Text style={s.cardRole}>올해카드</Text>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf/renderer Image, not an HTML img */}
             <Image src={withBasePath(y.image)} style={s.cardImg} />
@@ -295,6 +298,7 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
         <View style={s.imageryBox} wrap={false}>
           <Text style={s.calloutLabel}>카드 그림</Text>
           <Text style={s.imageryText}>{y.imagery}</Text>
+          <Text style={[s.imageryText, { color: ROSE_DARK, marginTop: 2 }]}>{CARD_SYMBOL_MEANING[y.id]}</Text>
         </View>
         <PageNo />
       </Page>

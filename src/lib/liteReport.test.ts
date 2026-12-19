@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { computeAllCards } from "./numerology";
 import { findLiteIssues, normalizeLite, buildLiteFallback, allCardsHaveThreeKeywords } from "./liteReport";
+import { CARD_SYMBOL_MEANING } from "./cardSymbols";
+import { CARD_DATA } from "./cardData";
 import { LITE_CASES } from "./__fixtures__/liteCases";
 
 const cardsOf = (c: (typeof LITE_CASES)[number]) =>
@@ -34,8 +36,17 @@ describe("검사기가 잘못된 글을 잡는다", () => {
   });
   it("같은 카드인데 설명 누락", () => expect(mutate((r) => (r.core.sameCardNote = undefined))).toContain("sameCardNote"));
   it("키워드 누락", () => expect(mutate((r) => (r.year.energyKeywords = ["균형"]))).toContain("키워드"));
-  it("그림 묘사", () => expect(mutate((r) => (r.core.strengths += " 전차 위에 꼿꼿이 선 인물처럼 갑옷을 입고 나아가요."))).toContain("그림"));
-  it("직업 이름", () => expect(mutate((r) => (r.core.environment = "운동선수나 경호 같은 일처럼 몸을 움직이며 집중하는 환경에서 힘이 나요. 역할과 목표가 분명한 곳이 좋아요."))).toContain("직업"));
+  it("그림 묘사", () => expect(mutate((r) => (r.core.strengths += " 삼중관을 쓴 인물이 두 기둥 사이에서 손을 들고 있는 것처럼 보여요."))).toContain("그림"));
+  it("직업 이름", () => expect(mutate((r) => (r.core.environment = "변호사나 자문위원 같은 일처럼 기준이 분명한 환경에서 힘이 나요. 역할과 목표가 분명한 곳이 좋아요."))).toContain("직업"));
+  it("일반적인 자기계발 조언", () => {
+    expect(mutate((r) => (r.actions[0] = "큰 지출은 하루 정도 미루기"))).toContain("일반적인 조언");
+    expect(mutate((r) => (r.actions[1] = "우선순위를 정해서 하나만 하기"))).toContain("우선순위");
+    expect(mutate((r) => (r.year.choice = "마음을 돌아보는 시간을 가지며 결정을 내리면 좋겠어요. 서두를 이유는 없어요. 흐름을 보면서 정하세요."))).toContain("일반적인 조언");
+  });
+  it("카드와 무관한 건강·금전 조언", () => {
+    expect(mutate((r) => (r.year.opportunity += " 건강도 함께 챙기세요."))).toContain("건강");
+    expect(mutate((r) => (r.year.opportunity += " 저축을 늘려 보세요."))).toContain("저축");
+  });
   it("글자 수 초과", () => expect(mutate((r) => (r.core.strengths = "가".repeat(300)))).toContain("자예요"));
 });
 
@@ -57,5 +68,23 @@ describe("기본 문장", () => {
       expect(f.summary).toHaveLength(3);
       expect(f.actions).toHaveLength(3);
     }
+  });
+});
+
+describe("카드 조합별 차별성", () => {
+  it("성격카드가 같아도 올해카드가 다르면 실천 사항·올해 메시지가 겹치지 않는다", () => {
+    const [b, d] = LITE_CASES; // 둘 다 성격=영혼=5, 올해카드만 다름
+    expect(cardsOf(b).personality).toBe(cardsOf(d).personality);
+    expect(cardsOf(b).thisYear).not.toBe(cardsOf(d).thisYear);
+    const sets = (c: typeof b) => new Set([...c.report.actions, c.report.year.theme, c.report.year.highlight, c.report.summary[1]]);
+    const overlap = [...sets(b)].filter((x) => sets(d).has(x));
+    expect(overlap).toEqual([]);
+  });
+  it("모든 사례의 실천 사항이 서로 다르다", () => {
+    const all = LITE_CASES.flatMap((c) => c.report.actions);
+    expect(new Set(all).size).toBe(all.length);
+  });
+  it("카드 22장 모두 그림 상징 해설이 있다", () => {
+    for (const c of CARD_DATA) expect(CARD_SYMBOL_MEANING[c.id]?.length).toBeGreaterThan(30);
   });
 });
