@@ -14,18 +14,45 @@ import { findReportIssues } from "@/lib/reportValidator";
 import type { AllCardsResult } from "@/lib/numerology";
 import type { IntakeInput, InterpretResponse, NarrativeSection } from "@/lib/types";
 
-export type InterpretResult = InterpretResponse & { cards: AllCardsResult };
+export type ModelKey = "opus" | "sonnet" | "default";
+
+/** 정식판에서 비교할 모델. model은 사용자가 직접 지정한 모델이고, tier는 그 모델을 쓸 수 없을 때의 대체 등급이다. */
+export const MODEL_CHOICES: Record<
+  ModelKey,
+  { label: string; short: string; model?: string; effort?: "high"; tier: "default" | "complex" }
+> = {
+  opus: { label: "Opus 5.5 · 높음", short: "Opus", model: "claude-opus-5-5", effort: "high", tier: "complex" },
+  sonnet: { label: "Sonnet 5.5 · 높음", short: "Sonnet", model: "claude-sonnet-5-5", effort: "high", tier: "default" },
+  default: { label: "기본 등급", short: "기본", tier: "default" },
+};
+
+/** 한 번 생성한 결과에 붙는 비교용 기록 */
+export type RunMeta = {
+  requestedModel?: string;
+  modelApplied?: string;
+  tierApplied?: string;
+  ms: number;
+  firstIssues: number;
+  rewrites: number;
+  finalIssues: number;
+  chars: number;
+  failed: boolean;
+};
+
+export type InterpretResult = InterpretResponse & { cards: AllCardsResult; meta: RunMeta };
 
 type Turn = { role: "user" | "assistant"; content: string };
 type SampleFn = (
   input: Turn[],
   options: {
     modelTier?: "default" | "complex" | "quick";
+    model?: string;
+    effort?: "low" | "medium" | "high";
     cache?: boolean;
     signal?: AbortSignal;
     onText?: (u: { text: string; delta: string }) => void;
   }
-) => Promise<{ text: string; truncated: boolean }>;
+) => Promise<{ text: string; truncated: boolean; modelApplied?: string; modelTierApplied?: string }>;
 type SampleError = { code: string; message: string; text?: string };
 
 declare global {
@@ -133,8 +160,24 @@ export type Progress = { phase: "writing" | "rewriting"; attempt: number; chars:
 export async function getInterpretationViaClaude(
   rawInput: IntakeInput,
   onProgress: (p: Progress) => void,
-  signal: AbortSignal
+  signal: AbortSignal,
+  modelKey: ModelKey = "default"
 ): Promise<InterpretResult> {
+  const choice = MODEL_CHOICES[modelKey];
+  const startedAt = Date.now();
+  const applied: { model?: string; tier?: string } = {};
+  const counts = { firstIssues: 0, rewrites: 0 };
+  const makeMeta = (chars: number, finalIssues: number, failed: boolean): RunMeta => ({
+    requestedModel: choice.model,
+    modelApplied: applied.model,
+    tierApplied: applied.tier,
+    ms: Date.now() - startedAt,
+    firstIssues: counts.firstIssues,
+    rewrites: counts.rewrites,
+    finalIssues,
+    chars,
+    failed,
+  });
   const input: IntakeInput =
     rawInput.edition === "lite" ? { ...rawInput, questions: [] } : rawInput;
   const consultDate = input.consultDate ? new Date(input.consultDate) : new Date();
@@ -146,6 +189,7 @@ export async function getInterpretationViaClaude(
       cards,
       ...buildFallbackNarrative(input, cards),
       aiFailureReason: "Claude 앱 밖에서 열려서 AI를 부를 수 없어요. 기본 문장으로 만들었어요.",
+      meta: makeMeta(0, 0, true),
     };
   }
 
@@ -157,12 +201,15 @@ export async function getInterpretationViaClaude(
   ];
 
   const ask = async (phase: Progress["phase"], attempt: number, issues?: number) => {
-    const { text, truncated } = await sample(turns, {
-      modelTier: "default",
+    const { text, truncated, modelApplied, modelTierApplied } = await sample(turns, {
+      modelTier: choice.tier,
+      ...(choice.model ? { model: choice.model, effort: choice.effort } : {}),
       cache: false,
       signal,
       onText: ({ text: t }) => onProgress({ phase, attempt, chars: t.length, issues }),
     });
+    applied.model = modelApplied;
+    applied.tier = modelTierApplied;
     if (truncated) throw { code: "truncated", message: "truncated" };
     const report = parseJson(text);
     if (!isValidReport(report)) throw { code: "bad_format", message: "bad format" };
@@ -182,6 +229,7 @@ export async function getInterpretationViaClaude(
     onProgress({ phase: "writing", attempt: 0, chars: 0 });
     let { text, report } = await ask("writing", 0);
     let issues = check(report);
+    counts.firstIssues = issues.length;
 
     for (let attempt = 1; attempt <= MAX_REWRITES && issues.length > 0; attempt++) {
       try {
@@ -195,6 +243,7 @@ export async function getInterpretationViaClaude(
               issues.join("\n- "),
           }
         );
+        counts.rewrites = attempt;
         onProgress({ phase: "rewriting", attempt, chars: 0, issues: issues.length });
         const retry = await ask("rewriting", attempt, issues.length);
         const retryIssues = check(retry.report);
@@ -216,6 +265,7 @@ export async function getInterpretationViaClaude(
       actions: cleanList(report.actions),
       usedAI: true,
       qualityWarnings: issues.length ? issues : undefined,
+      meta: makeMeta(text.length, issues.length, false),
     };
   } catch (error) {
     if ((error as SampleError)?.code === "cancelled") throw error;
@@ -224,6 +274,7 @@ export async function getInterpretationViaClaude(
       cards,
       ...buildFallbackNarrative(input, cards),
       aiFailureReason: describeSampleError(error),
+      meta: makeMeta(0, 0, true),
     };
   }
 }
