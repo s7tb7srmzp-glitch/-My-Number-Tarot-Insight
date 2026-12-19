@@ -115,6 +115,22 @@ describe("검사기가 잘못된 글을 잡는다", () => {
       expect(run((r) => (r.core.environment = `${bad} 역할이 분명한 곳에서 힘이 잘 나는 편이에요.`))).toContain("어색한 표현");
     }
   });
+  it("상투적·어색한 표현 2차 (실제 생성본에서 나온 예)", () => {
+    for (const bad of ["같은 방향에서 강조돼요.", "행동이 먼저 움직여요.", "힘이 나뉘어요.", "단단한 방향으로 쓰여요.", "선택의 재료가 돼요.", "관계 안의 조화를 보는 연습이 과제예요."]) {
+      expect(run((r) => (r.core.environment = `${bad} 역할이 분명한 곳에서 능력이 잘 드러나는 편이에요.`))).toContain("어색한 표현");
+    }
+    expect(run((r) => (r.core.environment = "변화가 있는 곳에서 힘이 나는 편이에요. 배운 것을 바로 써 볼 수 있으면 더 좋아요."))).toContain("어색한 표현");
+  });
+  it("\"힘이 나다\"를 두 번 넘게 쓰면 잡는다", () =>
+    expect(run((r) => { r.core.environment = r.core.environment.replace("힘이 잘 나요", "힘이 나요"); r.combo.work += " 그럴 때 힘이 나요."; })).toContain("힘이 나다"));
+  it("카드 키워드를 여러 쪽에서 되풀이하면 잡는다", () =>
+    expect(run((r) => (r.combo.inner += " 공정한 마음, 공정한 선택, 공정한 관계, 공정한 기준, 공정한 하루예요."))).toContain("키워드"));
+  it("지시형 실천 사항", () => {
+    expect(run((r) => (r.actions[0] = "새 일은 지금 일을 끝낸 뒤에만 시작하기"))).toContain("지시형");
+    expect(run((r) => (r.actions[1] = "계약서는 반드시 두 번 읽고 서명하기"))).toContain("지시형");
+  });
+  it("마무리에 주의점을 되풀이하면 잡는다", () =>
+    expect(run((r) => (r.closing = "가까워지는 관계를 분명히 할지는 내가 바라는 관계의 모습에 달려 있어요. 다만 서두르지 않도록 주의하세요."))).toContain("마무리"));
   it("고치라는 말이 너무 많으면 잡는다", () =>
     expect(run((r) => (r.combo.inner += " 기준을 점검하고 판단을 확인하고 마무리를 살펴보세요. 주의도 확인해요."))).toContain("고치라는 말"));
   it("같은 조언이 여러 영역에 반복", () =>

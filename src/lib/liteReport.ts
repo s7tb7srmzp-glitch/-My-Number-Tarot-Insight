@@ -260,7 +260,19 @@ const STIFF_PHRASES: [RegExp, string][] = [
   [/끼우면|끼워 넣|끼워 두/, "\"사전 점검을 한 번 끼우면\" → \"시작하기 전에 한 번 더 살펴보면\""],
   [/요구가 담겨|요구하는 (해|흐름|시기)|요구(하고|해요|합니다|한다)/, "\"카드의 흐름에는 요구가 담겨 있어요\" → \"올해는 ~하기 좋은 흐름이에요\""],
   [/사전 점검|사후 점검/, "\"사전 점검\" → \"시작하기 전에 살펴보기\""],
+  [/힘이 나는 편/, "\"~할 때 힘이 나는 편이에요\" → \"~할 때 능력이 잘 드러나요\""],
+  [/같은 방향(에서|으로) 강조/, "\"같은 방향에서 강조돼요\" → \"겉과 속에서 함께 나타나기 쉬워요\""],
+  [/행동이 먼저 움직/, "\"행동이 먼저 움직여요\" → \"생각보다 행동이 앞서요\""],
+  [/힘이 나뉘/, "\"힘이 나뉘어요\" → \"하나하나에 쏟을 시간이 줄어요\""],
+  [/단단한 방향으로 쓰/, "\"단단한 방향으로 쓰여요\" → \"~하는 데 도움이 돼요\""],
+  [/선택의 재료/, "\"선택의 재료가 돼요\" → \"결정할 때 참고가 돼요\""],
+  [/보는 연습이 과제|연습이 (올해의 )?과제/, "\"~을 보는 연습이 과제예요\" → \"올해는 ~해 보면 좋아요\""],
 ];
+
+/** 생활을 지나치게 제한하는 지시형 표현 */
+const DIRECTIVE = /반드시|(뒤|후|때)에만|해야 (해요|합니다|한다|돼요)|하지 마세요|절대/;
+/** 마무리에서 되풀이하지 않을 주의·교정 표현 */
+const CLOSING_CAUTION = /주의|조심|점검|확인|피하|않도록|지나치|경계/;
 
 /** 고치라는 말(행동 교정 지침)이 리포트 전체에서 너무 많으면 질책처럼 읽힌다 */
 const CORRECTIVE = /점검|확인|기준|판단|마무리|주의|살펴/g;
@@ -552,6 +564,23 @@ export function findLiteIssues(report: LiteReport, input: IntakeInput, cards: Al
   for (const [re, hint] of STIFF_PHRASES) {
     const hit = fields.find(([, t]) => re.test(t));
     if (hit) add(`어색한 표현 "${hit[1].match(re)![0]}"이 있어요. 상담사가 말하듯 자연스럽게 바꿔주세요(예: ${hint}).`, hit[0]);
+  }
+  const himCount = (allText.match(/힘이 나|힘이 돼/g) ?? []).length;
+  if (himCount > 1) add(`"힘이 나다/힘이 되다"가 ${himCount}번 나와요. 한 번만 쓰고 나머지는 무엇이 어떻게 좋아지는지 구체적으로 바꿔주세요.`);
+  const cardNames = new Set(CARD_DATA.map((c) => c.nameKo));
+  for (const kw of new Set(involved.flatMap((c) => c.keywords))) {
+    if (cardNames.has(kw)) continue;
+    const n = allText.split(kw).length - 1;
+    if (n > 5) {
+      add(`카드 키워드 "${kw}"가 ${n}번 나와요(5번 이하). 같은 특성을 되풀이하기보다 동기·가치관·문제 해결 방식·감정·스트레스 상황처럼 다른 관점으로 바꿔주세요.`);
+    }
+  }
+  for (const [f, t] of fields) {
+    const m = t.match(DIRECTIVE);
+    if (m) add(`"${m[0]}"처럼 생활을 지나치게 제한하는 지시형 표현이 있어요. 내담자가 상황에 맞게 고를 수 있는 제안으로 바꿔주세요.`, f);
+  }
+  if (CLOSING_CAUTION.test(report.closing)) {
+    add("마무리 메시지에 주의점이나 고칠 점이 다시 나와요. 기질이 올해 어떤 자원이 될 수 있는지, 무엇을 중요하게 여길지 생각해 보게 하는 내용으로 바꿔주세요.", "closing");
   }
   const corrective = (allText.match(CORRECTIVE) ?? []).length;
   if (corrective > CORRECTIVE_MAX) {
