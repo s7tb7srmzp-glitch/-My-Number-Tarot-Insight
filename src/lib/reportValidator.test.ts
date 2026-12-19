@@ -4,8 +4,8 @@ import { computeAllCards } from "./numerology";
 import { personalYearPeriod } from "./prompt";
 import type { NarrativeSection } from "./types";
 
-// 1977.9.10 / 기준일 2026-12-19 → 성격·영혼 7(전차), 작년 10, 올해 11, 내년 12
-const cards = computeAllCards({ year: 1977, month: 9, day: 10 }, new Date(2026, 11, 19));
+// 1986.10.9 / 기준일 2026-12-19 → 성격·영혼 7(전차), 작년 10, 올해 11, 내년 12 (예시 생년월일)
+const cards = computeAllCards({ year: 1986, month: 10, day: 9 }, new Date(2026, 11, 19));
 
 const sec = (body: string): NarrativeSection => ({ heading: "올해의 메시지", body, group: "flow" });
 
@@ -61,5 +61,34 @@ describe("personalYearPeriod", () => {
   it("생일부터 다음 생일 전날까지를 표시한다", () => {
     expect(personalYearPeriod(2026, 9, 10)).toBe("2026.9.10 ~ 2027.9.9");
     expect(personalYearPeriod(2025, 3, 1)).toBe("2025.3.1 ~ 2026.2.28");
+  });
+});
+
+import report6 from "./__fixtures__/report6.json";
+
+describe("findReportIssues — 실제 리포트 6에서 남았던 문제", () => {
+  const sections: NarrativeSection[] = Object.entries(report6 as Record<string, string>).map(
+    ([heading, body]) => ({ heading, body, group: "flow" })
+  );
+  const issues = findReportIssues(sections, "마무리", cards, [
+    "내담자",
+    "대학원생, 타로 상담사 준비",
+  ]);
+
+  it("'예를 들' 오타와 영어 뒤 하이픈을 잡는다", () => {
+    expect(issues.some((i) => i.includes("예를 들 → 예를 들어"))).toBe(true);
+    expect(issues.some((i) => i.includes("하이픈"))).toBe(true);
+  });
+
+  it("한 문장에 직업 분야를 여러 개 나열한 것을 잡는다", () => {
+    expect(issues.some((i) => i.includes("유통") && i.includes("정보통신"))).toBe(true);
+  });
+
+  it("세 섹션 이상에서 같은 지적이 반복된 것을 잡는다", () => {
+    expect(issues.some((i) => i.includes("돌아보는"))).toBe(true);
+  });
+
+  it("카드 이름·시기 표현이 반복되는 것은 문제로 보지 않는다", () => {
+    expect(issues.some((i) => i.includes("매달린남자") || i.includes("정의의기운"))).toBe(false);
   });
 });

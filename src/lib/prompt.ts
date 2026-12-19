@@ -49,6 +49,8 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
      실행 방법의 근거로만 씁니다. 각 질문 답변은 이 두 축(타고난 기질 → 적합성 판단,
      년도카드 → 시기·실행 방법)을 모두 담아야 하며, 한 카드만 근거로 들고 끝내는 얕은
      답변은 금지입니다.
+   - 어울리는 분야를 예로 들 때는 1개만 골라 이유를 붙이세요. "A나 B, C 같은 분야"처럼
+     여러 분야를 한 문장에 나열하는 것은 금지입니다.
    - 질문에 금액·건수·기간 같은 숫자 목표가 들어 있으면, 그 목표를 이루는 구조를 보여주는
      간단한 계산 예시를 1개 넣으세요 (예: "목표 금액을 1회 단가와 횟수로 나눠보면 ~").
      내담자가 알려주지 않은 가격·수치는 사실처럼 단정하지 말고 반드시 "예를 들어"라고
@@ -104,7 +106,7 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
 9. **표현의 다양성 (중요)**: 같은 카드 조합이라도 상담사마다, 상담마다 표현이 달라야 합니다.
    제공된 카드 데이터(특징/조언/어울리는 분야 리스트)를 그대로 옮겨 적지 말고, 그중 이번
    내담자의 상황에 가장 맞는 일부만 골라 당신의 언어로 새로 풀어써서 매번 다른 문장·다른
-   구성으로 표현하세요. 특히 "어울리는 분야"는 목록을 나열하지 말고, 제공된 후보 중 1~2개만
+   구성으로 표현하세요. 특히 "어울리는 분야"는 목록을 나열하지 말고, 제공된 후보 중 1개만
    골라 왜 그 분야가 이 사람에게 맞는지 이유를 붙여 설명하세요.
 
 10. **내담자 나이/직업 반영**: 내담자의 나이나 직업 정보가 주어졌다면, 조언과 어울리는 분야
@@ -120,8 +122,8 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
 
 12. **데이터 구조 노출 금지**: 내담자는 카드 데이터 표를 본 적이 없습니다. "명시되어 있",
     "어울리는 분야에는", "어울리는 분야로는", "키포인트", "데이터", "목록" 처럼 표나 자료를
-    읽어주는 듯한 표현은 절대 쓰지 마세요. "어울리는 분야" 후보를 3개 이상 나열하는 것도
-    금지입니다 (9번 규칙대로 1~2개만 골라 이유와 함께).
+    읽어주는 듯한 표현은 절대 쓰지 마세요. "어울리는 분야" 후보를 한 문장에 2개 이상
+    나열하는 것도 금지입니다 (1개만 골라 이유와 함께).
 
 13. **카드와 시기를 정확히 짝지을 것 (사실 오류 금지)**: 사용자 메시지에 각 년도카드가
     정확히 어느 기간에 해당하는지 날짜와 함께 주어집니다. "○○의 해", "○○의 시기",
@@ -137,10 +139,40 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
     쓰세요.
 
 15. **반복 금지**: 같은 사자성어·비유·핵심 경고어(예: 용두사미)는 리포트 전체에서 한 번만
-    쓰세요. 같은 경고를 여러 섹션에서 되풀이하지 말고, 섹션마다 다른 각도의 근거를 쓰세요.`;
+    쓰세요. 단어만 바꾼 같은 지적도 반복입니다. 특히 타고난 약점이나 주의할 습관(예: "일단
+    추진하고 나서 돌아보는 경향")은 core 섹션에서 한 번만 자세히 설명하고, 다른 섹션에서는
+    같은 설명을 다시 풀어쓰지 마세요. 꼭 필요하면 "앞서 말씀드린 성향"처럼 한 구절로만
+    가리키고, 그 섹션에서는 다른 근거(그 해 카드, 질문 상황)로 이야기를 채우세요.
 
-function buildReportTool(questionCount: number) {
-  const minItems = 4 + questionCount;
+16. **한 섹션 안에서 결론은 하나**: 앞에서 "A가 잘 맞는다"고 해놓고 뒤에서 "A는 하지 말라"는
+    식으로 서로 부딪히는 조언을 같은 섹션에 쓰지 마세요. 장점과 주의점을 함께 말할 때도
+    최종 권고는 하나로 정리해서 끝내세요.
+
+17. **카드 그림 먼저, 의미는 그다음**: 사용자 메시지에 각 카드의 "그림" 설명이 주어집니다.
+    core 섹션은 첫 1~2문장에서 성격·영혼카드 그림에 무엇이 그려져 있는지 묘사한 뒤 의미로
+    넘어가고, 각 flow 섹션도 해당 시기 카드의 그림을 한 문장으로 먼저 보여준 뒤 의미를
+    풀어주세요. 주어진 그림 설명에 없는 세부 묘사(색, 소품, 표정 등)를 지어내지 마세요.
+
+18. **표기**: 영어 단어 뒤에 하이픈을 붙이지 마세요("SNS-에" 금지, "SNS에"로). 줄바꿈이나
+    하이픈으로 단어를 나누지 마세요.
+
+19. **3줄 요약(summary)과 실천 체크리스트(actions)**: summary에는 정확히 3개의 문장을 넣습니다
+    — ① 타고난 기질의 핵심, ② 올해(지금 시기)의 핵심, ③ 지금 가장 먼저 해볼 것 또는 내년을
+    위한 준비. 각 문장은 40자 안팎으로 짧고 분명하게, 본문을 읽지 않아도 이해되게 쓰세요.
+    actions에는 정확히 3개의 실천 항목을 넣습니다 — 동사로 끝나는 구체적인 행동(예: "~를
+    한 달에 한 번 점검하기")으로, 각 50자 이내. 본문에서 제안한 내용 중 가장 중요한 것을 고르되
+    새 주장을 만들지 마세요.`;
+
+function buildReportTool(questionCount: number, lite: boolean) {
+  // 라이트: core 1 + flow 1(올해의 메시지), 질문 없음 / 정식: core 1 + flow 3 + 질문 수
+  const minItems = lite ? 2 : 4 + questionCount;
+  const shortList = (description: string) => ({
+    type: "array" as const,
+    minItems: 3,
+    maxItems: 3,
+    items: { type: "string" as const },
+    description,
+  });
   return {
     name: "submit_report",
     description: "완성된 상담 리포트를 구조화된 형태로 제출합니다.",
@@ -150,7 +182,7 @@ function buildReportTool(questionCount: number) {
         sections: {
           type: "array" as const,
           minItems,
-          maxItems: minItems + 2,
+          maxItems: lite ? 2 : minItems + 2,
           items: {
             type: "object" as const,
             properties: {
@@ -167,14 +199,17 @@ function buildReportTool(questionCount: number) {
           },
         },
         closing: { type: "string" as const },
+        summary: shortList("3줄 요약: ①타고난 기질 ②올해의 핵심 ③지금 먼저 할 것/내년 준비 (각 40자 안팎)"),
+        actions: shortList("실천 체크리스트 3개: 동사로 끝나는 구체적 행동 (각 50자 이내)"),
       },
-      required: ["sections", "closing"],
+      required: ["sections", "closing", "summary", "actions"],
     },
   };
 }
 
 export function buildReportToolForInput(input: IntakeInput) {
-  return buildReportTool(input.questions.length);
+  const lite = input.edition === "lite";
+  return buildReportTool(lite ? 0 : input.questions.length, lite);
 }
 
 /** 생일 기준 개인년도 기간 (예: 2025.9.10 ~ 2026.9.9) */
@@ -189,6 +224,7 @@ export function personalYearPeriod(startYear: number, month: number, day: number
 function cardFacts(id: number, roleLabel: string) {
   const card = getCardById(id);
   return `[${roleLabel}] ${id}번 ${card.nameKo}(${card.nameEn})
+- 그림: ${card.imagery}
 - 특징: ${card.traits.join(" / ")}
 - 조언: ${card.advice}
 - 어울리는 분야: ${card.careers.join(", ")}
@@ -216,7 +252,10 @@ export function buildUserPrompt(input: IntakeInput, cards: AllCardsResult): stri
     );
   }
 
-  const questionsBlock = input.questions.length
+  const lite = input.edition === "lite";
+  const questionsBlock = lite
+    ? ""
+    : input.questions.length
     ? `\n내담자가 궁금해하는 점(질문마다 반드시 독립된 섹션으로, 구체적이고 실질적으로 답해주세요):\n${input.questions
         .map((q, i) => `${i + 1}. ${q}`)
         .join("\n")}`
@@ -224,6 +263,30 @@ export function buildUserPrompt(input: IntakeInput, cards: AllCardsResult): stri
 
   const period = (offset: number) =>
     personalYearPeriod(cards.anchorYear + offset, input.birth.month, input.birth.day);
+
+  const yearBlock = lite
+    ? `${cardFacts(cards.thisYear, `올해카드 · 기간 ${period(0)}`)}
+
+[시기-카드 대응표 — 반드시 이대로만 쓰세요]
+올해(${period(0)}) = ${getCardById(cards.thisYear).nameKo}
+성격카드(${getCardById(cards.personality).nameKo})·영혼카드(${getCardById(cards.soul).nameKo})는 특정 해의 카드가 아닙니다.
+
+[라이트 버전 — 시스템 프롬프트의 섹션 구성보다 이 지시가 우선합니다]
+이번 리포트는 라이트 버전입니다. 섹션은 정확히 2개만 만드세요: group "core" 1개(소제목
+"성격과 영혼(타고난 나)", 300~450자)와 group "flow" 1개(소제목 "올해의 메시지", 250~400자).
+작년·내년 이야기는 쓰지 말고, 질문 답변 섹션도 만들지 마세요. summary와 actions는 그대로
+3개씩 넣되 ③번 요약은 "지금 먼저 해볼 것"으로 쓰세요.`
+    : `${cardFacts(cards.lastYear, `작년카드 · 기간 ${period(-1)}`)}
+
+${cardFacts(cards.thisYear, `올해카드 · 기간 ${period(0)}`)}
+
+${cardFacts(cards.nextYear, `내년카드 · 기간 ${period(1)}`)}
+
+[시기-카드 대응표 — 반드시 이대로만 쓰세요]
+작년(${period(-1)}) = ${getCardById(cards.lastYear).nameKo}
+올해(${period(0)}) = ${getCardById(cards.thisYear).nameKo}
+내년(${period(1)}) = ${getCardById(cards.nextYear).nameKo}
+성격카드(${getCardById(cards.personality).nameKo})·영혼카드(${getCardById(cards.soul).nameKo})는 특정 해의 카드가 아닙니다.`;
 
   const profileParts: string[] = [];
   if (input.age) profileParts.push(`나이 ${input.age}세`);
@@ -235,24 +298,14 @@ export function buildUserPrompt(input: IntakeInput, cards: AllCardsResult): stri
   return `내담자: ${nameLabel}
 상담 기준일: ${input.consultDate}${profileBlock}
 
-이번 상담에서 다룰 다섯 장의 카드는 다음과 같습니다. 아래 각 카드의 특징·조언·어울리는 분야·
+이번 상담에서 다룰 ${lite ? "세" : "다섯"} 장의 카드는 다음과 같습니다. 아래 각 카드의 특징·조언·어울리는 분야·
 년도카드 테마를 실제로 근거로 삼아 충분히 구체적으로 풀어써 주세요 (표면적인 요약 금지).
 
 ${cardFacts(cards.personality, "성격카드")}
 
 ${cardFacts(cards.soul, "영혼카드")}
 
-${cardFacts(cards.lastYear, `작년카드 · 기간 ${period(-1)}`)}
-
-${cardFacts(cards.thisYear, `올해카드 · 기간 ${period(0)}`)}
-
-${cardFacts(cards.nextYear, `내년카드 · 기간 ${period(1)}`)}
-
-[시기-카드 대응표 — 반드시 이대로만 쓰세요]
-작년(${period(-1)}) = ${getCardById(cards.lastYear).nameKo}
-올해(${period(0)}) = ${getCardById(cards.thisYear).nameKo}
-내년(${period(1)}) = ${getCardById(cards.nextYear).nameKo}
-성격카드(${getCardById(cards.personality).nameKo})·영혼카드(${getCardById(cards.soul).nameKo})는 특정 해의 카드가 아닙니다.
+${yearBlock}
 ${specialNotes.length ? "\n" + specialNotes.join("\n") : ""}
 ${questionsBlock}
 

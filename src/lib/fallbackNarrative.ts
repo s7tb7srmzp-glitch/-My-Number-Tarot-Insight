@@ -81,7 +81,7 @@ export function buildFallbackNarrative(
     },
   ];
 
-  if (input.questions.length) {
+  if (input.questions.length && input.edition !== "lite") {
     // 추가로 언급할 "특히 관련 있는 카드"를 질문마다 다르게 순환시켜, 같은 두 질문이라도
     // 근거가 겹치지 않게 한다. 성격/영혼/올해카드는 매번 공통으로 반드시 함께 엮는다.
     const extraLenses: CardEntry[] = [next, last];
@@ -107,8 +107,19 @@ export function buildFallbackNarrative(
     });
   }
 
+  const lite = input.edition === "lite";
+  const finalSections = lite
+    ? sections.filter((s) => s.group === "core" || s.heading === "올해의 메시지")
+    : sections;
+
   return {
-    sections,
+    sections: finalSections,
+    summary: [
+      `타고난 기질: ${personality.keywords.join(" · ")}`,
+      `올해의 흐름: ${thisOne.yearCardTheme.title}`,
+      lite ? `지금 먼저: ${thisOne.advice}` : `내년 준비: ${next.yearCardTheme.title}`,
+    ],
+    actions: thisOne.yearCardTheme.keyPoints.slice(0, 3),
     closing: `${nameLabel}, 지금까지 걸어오신 길도, 앞으로 걸어가실 길도 모두 ${nameLabel} 안의 힘으로 충분히 헤쳐나가실 수 있어요. 오늘의 이야기가 작은 위로와 힘이 되었길 바랍니다.`,
     usedAI: false,
   };

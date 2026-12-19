@@ -11,6 +11,10 @@ export type CardEntry = {
   nameKo: string;
   nameEn: string;
   image: string;
+  /** 카드 그림(유니버셜 웨이트 계열)에 실제로 그려진 장면 — 의미 해석 전에 보여주는 묘사 */
+  imagery: string;
+  /** 리포트 카드 페이지에 표시하는 핵심 키워드 3개 */
+  keywords: [string, string, string];
   /** 성격/영혼카드로 사용될 때의 핵심 특징 */
   traits: string[];
   /** 상담 조언 한 줄 */
@@ -30,6 +34,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "바보",
     nameEn: "The Fool",
     image: "/cards/0.jpg",
+    imagery: "절벽 끝에서 하늘을 올려다보며 발을 내딛는 젊은이가 흰 장미와 작은 보따리를 들고 있고, 발치에서는 흰 개가 뛰어오르고 있어요.",
+    keywords: ["자유", "새 출발", "순수한 호기심"],
     traits: [
       "틀에 얽매이지 않는 자유로운 영혼",
       "계산보다 순수한 호기심으로 먼저 뛰어드는 용기",
@@ -54,6 +60,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "마법사",
     nameEn: "The Magician",
     image: "/cards/1.jpg",
+    imagery: "한 손은 지팡이를 하늘로 들고 다른 손은 땅을 가리키는 인물 앞 탁자에 컵·검·지팡이·펜타클이 놓여 있고, 머리 위에는 무한대 기호가 떠 있어요.",
+    keywords: ["창조력", "재능", "실행력"],
     traits: [
       "독창적이고 창조적이며 상상력이 뛰어남",
       "능수능란하고 재주가 많아 요령을 부려도 잘 티가 나지 않음",
@@ -78,6 +86,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "고위여사제",
     nameEn: "The High Priestess",
     image: "/cards/2.jpg",
+    imagery: "흑백 두 기둥 사이에 여사제가 두루마리를 품고 고요히 앉아 있고, 발밑에는 초승달, 뒤에는 석류 무늬 휘장이 드리워져 있어요.",
+    keywords: ["직관", "내면의 지혜", "고요함"],
     traits: [
       "지혜롭고 신비로운 분위기, 침착하고 객관적인 판단력",
       "할 수 있는 것과 없는 것을 구분해 균형을 찾으려 함",
@@ -102,6 +112,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "여황제",
     nameEn: "The Empress",
     image: "/cards/3.jpg",
+    imagery: "별 열두 개 왕관을 쓴 여인이 석류 무늬 옷을 입고 쿠션에 기대 앉아 있고, 앞으로는 무르익은 밀밭이, 뒤로는 숲과 시냇물이 펼쳐져 있어요.",
+    keywords: ["풍요", "돌봄", "감각"],
     traits: [
       "돌봄과 양육의 에너지, 매우 현실적인 감각",
       "부드러운 여성성이 발달해 다른 사람을 살뜰히 챙김",
@@ -125,6 +137,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "황제",
     nameEn: "The Emperor",
     image: "/cards/4.jpg",
+    imagery: "숫양 머리가 새겨진 돌 왕좌에 갑옷 위로 붉은 로브를 두른 왕이 홀과 보주를 들고 앉아 있고, 뒤로는 험한 바위산이 솟아 있어요.",
+    keywords: ["질서", "책임", "리더십"],
     traits: [
       "책임감이 강하고 세속적인 힘과 안정을 추구함",
       "가진 것을 지키려 신경 쓰며 손해를 잘 보지 않으려 함",
@@ -149,6 +163,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "교황",
     nameEn: "The Hierophant",
     image: "/cards/5.jpg",
+    imagery: "두 기둥 사이 삼중관을 쓴 교황이 축복하는 손을 들고 있고, 그 앞에 두 사제가 무릎을 꿇고 있으며 발치에는 교차한 열쇠 두 개가 놓여 있어요.",
+    keywords: ["가르침", "전통", "신뢰"],
     traits: [
       "진리를 나누는 교육자적 기질, 자비롭고 용서와 동정심이 많음",
       "오래된 원칙과 전통을 존중하며 집단과 함께 움직이려 함",
@@ -172,6 +188,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "연인",
     nameEn: "The Lovers",
     image: "/cards/6.jpg",
+    imagery: "하늘의 천사 아래 남녀가 마주 서 있고, 여자 뒤에는 뱀이 감긴 열매 나무가, 남자 뒤에는 불꽃이 달린 나무가 서 있어요.",
+    keywords: ["선택", "관계", "조화"],
     traits: [
       "관계가 삶의 핵심 키워드, 마음이 통하는 느낌(feel)을 중시함",
       "부드럽고 사교적이며 사람을 다루는 일을 좋아함",
@@ -195,6 +213,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "전차",
     nameEn: "The Chariot",
     image: "/cards/7.jpg",
+    imagery: "별 장식 덮개 아래 갑옷 입은 인물이 전차 위에 꼿꼿이 서 있고, 앞에는 검은 스핑크스와 흰 스핑크스가 앉아 있으며 뒤로는 성벽 도시가 보여요.",
+    keywords: ["추진력", "결단력", "의지"],
     traits: [
       "추진력과 결단력, 에너지가 넘치고 기획에 능함",
       "목표를 향해 거침없이 나아가며 역경을 극복하려는 의지가 강함",
@@ -219,6 +239,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "힘",
     nameEn: "Strength",
     image: "/cards/8.jpg",
+    imagery: "흰 옷을 입은 여인이 머리 위에 무한대 기호를 띄운 채 사자의 입을 부드럽게 감싸 다루고 있어요.",
+    keywords: ["내면의 힘", "인내", "부드러운 통제"],
     traits: [
       "어려운 상대 앞에서도 마음의 평정심을 지키려 함",
       "내적인 용기와 결단력, 도전적인 태도를 지님",
@@ -242,6 +264,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "은둔자",
     nameEn: "The Hermit",
     image: "/cards/9.jpg",
+    imagery: "눈 덮인 산꼭대기에서 회색 망토를 두른 노인이 별이 든 등불을 들고 지팡이를 짚은 채 홀로 서 있어요.",
+    keywords: ["성찰", "탐구", "고독"],
     traits: [
       "관심이 내면을 향하고 고독을 즐기는 편",
       "사람이 그립지만 감정을 절제하며 신중하게 행동함",
@@ -266,6 +290,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "운명의 수레바퀴",
     nameEn: "Wheel of Fortune",
     image: "/cards/10.jpg",
+    imagery: "구름 속에 글자와 기호가 새겨진 커다란 바퀴가 돌고, 위에는 검을 든 스핑크스, 옆으로는 내려가는 뱀과 올라오는 존재가 있으며 네 모서리에서 날개 달린 존재들이 책을 읽고 있어요.",
+    keywords: ["전환점", "순환", "기회"],
     traits: [
       "인생의 전환점에 자주 서는 흐름",
       "행운과 변화가 반복되는 순환의 에너지",
@@ -290,6 +316,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "정의",
     nameEn: "Justice",
     image: "/cards/11.jpg",
+    imagery: "두 기둥 사이 붉은 옷을 입은 인물이 한 손에는 곧게 세운 검을, 다른 손에는 저울을 들고 정면을 바라보고 있어요.",
+    keywords: ["균형", "공정", "판단"],
     traits: [
       "균형과 조화를 중시하는 공정한 성향",
       "옳고 그름을 가리는 데 예민해 대립이 생기기도 함",
@@ -313,6 +341,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "매달린 남자",
     nameEn: "The Hanged Man",
     image: "/cards/12.jpg",
+    imagery: "나무에 한 발이 묶여 거꾸로 매달린 남자가 다른 다리를 교차한 채 평온한 얼굴을 하고 있고, 머리 주위로 빛이 둘러져 있어요.",
+    keywords: ["기다림", "관점 전환", "내려놓음"],
     traits: [
       "자기희생을 감수하면서도 묵묵히 견디는 힘",
       "다른 관점에서 상황을 바라보는 유연함",
@@ -335,6 +365,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "죽음",
     nameEn: "Death",
     image: "/cards/13.jpg",
+    imagery: "갑옷을 입은 해골 기사가 백마를 타고 흰 장미 깃발을 들고 나아가고, 그 앞에 쓰러진 왕과 기도하는 사제, 아이가 있으며 멀리 두 탑 사이로 해가 떠요.",
+    keywords: ["끝과 시작", "변화", "정리"],
     traits: [
       "변화와 재탄생을 상징하는 극적인 전환의 힘",
       "낡은 것을 내려놓고 새로운 것을 받아들이는 용기",
@@ -357,6 +389,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "절제",
     nameEn: "Temperance",
     image: "/cards/14.jpg",
+    imagery: "날개 달린 천사가 한 발은 물에, 한 발은 땅에 딛고 두 잔 사이로 물을 옮겨 붓고 있고, 뒤로 난 길 끝에서 빛이 떠올라요.",
+    keywords: ["조화", "절제", "회복"],
     traits: [
       "중용을 지키며 조화를 이루는 능력",
       "꿈과 현실 사이에서 균형점을 찾는 힘",
@@ -379,6 +413,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "악마",
     nameEn: "The Devil",
     image: "/cards/15.jpg",
+    imagery: "박쥐 날개와 뿔을 가진 존재가 받침대 위에 앉아 있고, 그 아래 남녀가 느슨한 사슬에 목이 묶인 채 서 있어요.",
+    keywords: ["집착", "욕망", "속박"],
     traits: [
       "강력한 매력과 욕망을 지닌 존재감",
       "권력이나 성취에 대한 열망이 큼",
@@ -401,6 +437,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "타워",
     nameEn: "The Tower",
     image: "/cards/16.jpg",
+    imagery: "높은 탑 꼭대기에 번개가 내리쳐 왕관이 떨어져 나가고 창문마다 불길이 솟으며, 두 사람이 거꾸로 떨어지고 있어요.",
+    keywords: ["급변", "깨달음", "해체"],
     traits: [
       "익숙한 틀을 깨뜨리는 급격한 전환의 힘",
       "예상치 못한 사건 앞에서도 깨달음을 얻는 성향",
@@ -423,6 +461,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "별",
     nameEn: "The Star",
     image: "/cards/17.jpg",
+    imagery: "큰 별 하나와 작은 별 일곱 아래 무릎 꿇은 여인이 한 항아리의 물은 연못에, 다른 항아리의 물은 땅에 붓고 있어요.",
+    keywords: ["희망", "치유", "영감"],
     traits: [
       "이상주의와 따뜻한 휴머니즘을 지님",
       "자기 성취를 인식하고 치유에 대한 갈망이 있음",
@@ -445,6 +485,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "달",
     nameEn: "The Moon",
     image: "/cards/18.jpg",
+    imagery: "얼굴이 그려진 달 아래 두 탑 사이로 길이 이어지고, 개와 늑대가 달을 향해 짖으며 물가에서는 가재가 기어 나오고 있어요.",
+    keywords: ["불안", "무의식", "상상력"],
     traits: [
       "강력한 상상력과 직관을 지님",
       "불확실함 속에서도 자기 길을 묵묵히 걷는 힘",
@@ -467,6 +509,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "태양",
     nameEn: "The Sun",
     image: "/cards/19.jpg",
+    imagery: "커다란 태양 아래 해바라기 담장 앞에서 아이가 흰 말을 타고 붉은 깃발을 흔들고 있어요.",
+    keywords: ["기쁨", "생명력", "성공"],
     traits: [
       "밝고 긍정적인 에너지, 두려움이 적음",
       "중요한 목적을 인식하고 달성해내는 힘",
@@ -489,6 +533,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "심판",
     nameEn: "Judgement",
     image: "/cards/20.jpg",
+    imagery: "구름 속 천사가 깃발 달린 나팔을 불고, 그 아래 관에서 일어난 사람들이 두 팔을 벌려 하늘을 향하고 있어요.",
+    keywords: ["부활", "소명", "재평가"],
     traits: [
       "내면의 큰 변화를 감지하고 받아들이는 힘",
       "자신과 타인을 평가하고 성찰하는 능력",
@@ -511,6 +557,8 @@ export const CARD_DATA: CardEntry[] = [
     nameKo: "세계",
     nameEn: "The World",
     image: "/cards/21.jpg",
+    imagery: "월계관 고리 안에서 천을 두른 인물이 두 막대를 들고 춤추고 있고, 네 모서리에는 날개 달린 존재들이 그려져 있어요.",
+    keywords: ["완성", "통합", "성취"],
     traits: [
       "완성과 성취를 향한 큰 그림을 보는 힘",
       "자신의 잠재력을 끝없이 신뢰함",
