@@ -272,7 +272,16 @@ function CoverPage({ nameLabel, consultDate }: { nameLabel: string; consultDate:
 function SectionBlock({ section }: { section: NarrativeSection }) {
   return (
     <View>
-      <Text style={styles.sectionHeading}>{section.heading}</Text>
+      {/* minPresenceAhead: 소제목 바로 아래에 본문이 최소한 어느 정도는 따라올 공간이
+          없으면(페이지 끝에 아슬아슬하게 걸리면) 소제목만 혼자 페이지 하단에 남고
+          본문 전체가 통째로 다음 페이지로 넘어가 버려 그 밑에 큰 공백이 생기는
+          문제가 실제로 있었다. 소제목에 minPresenceAhead를 주면, 그만큼의 공간이
+          뒤따르지 않을 땐 소제목 자체가 다음 페이지로 넘어가 본문과 함께 시작된다.
+          (반대로 공간이 충분할 땐 평소처럼 같은 페이지에서 이어진다 — 직접 재현
+          테스트로 두 경우 모두 확인함.) */}
+      <Text style={styles.sectionHeading} minPresenceAhead={200}>
+        {section.heading}
+      </Text>
       <Text style={styles.sectionBody}>{section.body}</Text>
     </View>
   );
