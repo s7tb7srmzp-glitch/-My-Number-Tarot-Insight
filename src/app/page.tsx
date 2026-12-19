@@ -20,6 +20,7 @@ type Stage =
       closing: string;
       usedAI: boolean;
       aiFailureReason?: string;
+      qualityWarnings?: string[];
     }
   | { step: "error"; input: IntakeInput; message: string };
 
@@ -39,6 +40,7 @@ export default function Home() {
         closing: data.closing,
         usedAI: data.usedAI,
         aiFailureReason: data.aiFailureReason,
+        qualityWarnings: data.qualityWarnings,
       });
     } catch (e) {
       setStage({
@@ -113,6 +115,7 @@ export default function Home() {
             closing={stage.closing}
             usedAI={stage.usedAI}
             aiFailureReason={stage.aiFailureReason}
+            qualityWarnings={stage.qualityWarnings}
             onGenerateReport={handleGenerateReport}
             generatingReport={generatingReport}
             onReset={handleReset}

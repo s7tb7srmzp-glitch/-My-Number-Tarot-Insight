@@ -32,4 +32,6 @@ export type InterpretResponse = {
   usedAI: boolean;
   /** AI 키가 있었지만 실제 호출이 실패해 폴백으로 대체된 경우의 사유 (사용자에게 정확히 안내하기 위함) */
   aiFailureReason?: string;
+  /** 자동 재작성 후에도 남은 사실 오류·금지 표현 (상담사 검수용, PDF에는 포함되지 않음) */
+  qualityWarnings?: string[];
 };

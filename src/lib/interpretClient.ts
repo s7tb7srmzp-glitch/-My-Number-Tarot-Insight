@@ -5,6 +5,7 @@ import { computeAllCards } from "@/lib/numerology";
 import { SYSTEM_PROMPT, buildReportToolForInput, buildUserPrompt } from "@/lib/prompt";
 import { buildFallbackNarrative } from "@/lib/fallbackNarrative";
 import { getStoredApiKey } from "@/lib/apiKeyStore";
+import { findReportIssues } from "@/lib/reportValidator";
 import type { IntakeInput, InterpretResponse, NarrativeSection } from "@/lib/types";
 import type { AllCardsResult } from "@/lib/numerology";
 
@@ -91,40 +92,80 @@ export async function getInterpretation(input: IntakeInput): Promise<InterpretRe
 
   try {
     const anthropic = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+    const tool = buildReportToolForInput(input);
+    const messages: Anthropic.MessageParam[] = [
+      { role: "user", content: buildUserPrompt(input, cards) },
+    ];
 
-    const response = await anthropic.messages.create(
-      {
-        model: DEFAULT_MODEL,
-        max_tokens: MAX_TOKENS,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: buildUserPrompt(input, cards) }],
-        tools: [buildReportToolForInput(input)],
-        tool_choice: { type: "tool", name: "submit_report" },
-      },
-      { timeout: REQUEST_TIMEOUT_MS }
-    );
+    const requestReport = async () => {
+      const response = await anthropic.messages.create(
+        {
+          model: DEFAULT_MODEL,
+          max_tokens: MAX_TOKENS,
+          system: SYSTEM_PROMPT,
+          messages,
+          tools: [tool],
+          tool_choice: { type: "tool", name: "submit_report" },
+        },
+        { timeout: REQUEST_TIMEOUT_MS }
+      );
 
-    if (response.stop_reason === "max_tokens") {
-      throw new TruncatedResponseError();
+      if (response.stop_reason === "max_tokens") {
+        throw new TruncatedResponseError();
+      }
+
+      const toolUse = response.content.find(
+        (block): block is Anthropic.ToolUseBlock => block.type === "tool_use"
+      );
+      if (!toolUse) {
+        throw new Error("AI 응답에서 리포트를 찾을 수 없습니다.");
+      }
+      if (!isValidReport(toolUse.input)) {
+        throw new Error("AI 응답 형식이 예상과 달라요.");
+      }
+      return { response, toolUse, report: toolUse.input };
+    };
+
+    let { response, toolUse, report } = await requestReport();
+    let issues = findReportIssues(report.sections, report.closing, cards);
+
+    // 사실 오류·금지 표현이 발견되면 문제점을 짚어서 딱 1번만 다시 쓰게 한다.
+    // 재시도 자체가 실패하면 첫 번째 리포트를 그대로 쓰고 경고만 남긴다.
+    if (issues.length > 0) {
+      try {
+        messages.push(
+          { role: "assistant", content: response.content },
+          {
+            role: "user",
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: toolUse.id,
+                is_error: true,
+                content:
+                  "제출된 리포트에서 다음 문제가 발견됐어요. 문제가 된 문장만 고치고 나머지 내용과 분량은 유지한 채 submit_report로 다시 제출해주세요.\n- " +
+                  issues.join("\n- "),
+              },
+            ],
+          }
+        );
+        const retry = await requestReport();
+        const retryIssues = findReportIssues(retry.report.sections, retry.report.closing, cards);
+        if (retryIssues.length <= issues.length) {
+          ({ response, toolUse, report } = retry);
+          issues = retryIssues;
+        }
+      } catch (retryError) {
+        console.error("리포트 자동 수정 재요청 실패, 첫 번째 결과를 사용합니다:", retryError);
+      }
     }
-
-    const toolUse = response.content.find(
-      (block): block is Anthropic.ToolUseBlock => block.type === "tool_use"
-    );
-    if (!toolUse) {
-      throw new Error("AI 응답에서 리포트를 찾을 수 없습니다.");
-    }
-
-    if (!isValidReport(toolUse.input)) {
-      throw new Error("AI 응답 형식이 예상과 달라요.");
-    }
-    const parsed = toolUse.input;
 
     return {
       cards,
-      sections: parsed.sections,
-      closing: parsed.closing,
+      sections: report.sections,
+      closing: report.closing,
       usedAI: true,
+      qualityWarnings: issues.length ? issues : undefined,
     };
   } catch (error) {
     console.error("AI 해석 생성 실패, 폴백 서사로 대체합니다:", error);

@@ -10,6 +10,7 @@ type Props = {
   closing: string;
   usedAI: boolean;
   aiFailureReason?: string;
+  qualityWarnings?: string[];
   onGenerateReport: () => void;
   generatingReport: boolean;
   onReset: () => void;
@@ -33,6 +34,7 @@ export default function ResultView({
   closing,
   usedAI,
   aiFailureReason,
+  qualityWarnings,
   onGenerateReport,
   generatingReport,
   onReset,
@@ -62,6 +64,17 @@ export default function ResultView({
         </h1>
         {statusNote && <p className="mt-2 text-xs text-ink-soft">{statusNote}</p>}
       </div>
+
+      {qualityWarnings && qualityWarnings.length > 0 && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-ink">
+          <p className="font-medium">검수가 필요한 부분이 있어요 (PDF에는 표시되지 않아요)</p>
+          <ul className="mt-2 list-disc pl-5 text-xs leading-relaxed">
+            {qualityWarnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* 그룹 1: 타고난 나 (성격 + 영혼) */}
       <div className="flex flex-col gap-5 rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm backdrop-blur-sm sm:p-8">
