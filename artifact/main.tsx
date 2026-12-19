@@ -41,12 +41,12 @@ type Stage =
   | { step: "loading"; input: IntakeInput; keys: ModelKey[] }
   | ResultStage;
 
-/** 정식판 생성 방식: 두 모델 비교 / 한쪽만 */
+/** 생성 모델: 한쪽만 / 두 모델 비교 (기본은 Sonnet) */
 type Mode = "both" | "opus" | "sonnet";
 const MODE_OPTIONS: { value: Mode; label: string }[] = [
+  { value: "sonnet", label: "Sonnet 5.5 · 높음 (기본)" },
+  { value: "opus", label: "Opus 5.5 · 높음" },
   { value: "both", label: "둘 다 만들어 비교" },
-  { value: "opus", label: "Opus 5.5 · 높음만" },
-  { value: "sonnet", label: "Sonnet 5.5 · 높음만" },
 ];
 
 function formatDuration(ms: number): string {
@@ -90,7 +90,7 @@ function ResultArea({
 }) {
   const run = stage.runs[stage.active];
   const compare = stage.runs.length > 1;
-  const showMeta = stage.input.edition !== "lite";
+  const showMeta = true;
   return (
     <div className="flex w-full flex-col items-center gap-3">
       {notice && <p className="rounded-full bg-rose-50 px-4 py-2 text-sm text-rose-700">{notice}</p>}
@@ -197,7 +197,7 @@ function modelAppliedText(r: Run): string {
 function App({ initial }: { initial: Stage }) {
   const [stage, setStage] = useState<Stage>(initial);
   const [progress, setProgress] = useState<Partial<Record<ModelKey, Progress>>>({});
-  const [mode, setMode] = useState<Mode>("both");
+  const [mode, setMode] = useState<Mode>("sonnet");
   const [generatingReport, setGeneratingReport] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const ctlRef = useRef<AbortController | null>(null);
@@ -208,7 +208,13 @@ function App({ initial }: { initial: Stage }) {
 
   // 새 버전이 배포돼 화면이 다시 열려도 만들어 둔 리포트가 사라지지 않게 한다.
   useEffect(() => {
-    hot?.snapshot(() => (stageRef.current.step === "result" ? stageRef.current : { step: "intake" }));
+    // 상담 고민·메시지 원문은 다시 열 때 필요 없으니 보관하지 않는다(상담사의 한마디는 PDF에 쓰이므로 남긴다).
+    hot?.snapshot(() => {
+      const st = stageRef.current;
+      if (st.step !== "result") return { step: "intake" };
+      const c = st.input.consult;
+      return { ...st, input: { ...st.input, consult: c?.counselorNote ? { counselorNote: c.counselorNote } : undefined } };
+    });
   }, []);
 
   async function handleIntakeSubmit(input: IntakeInput) {
@@ -216,9 +222,7 @@ function App({ initial }: { initial: Stage }) {
     ctlRef.current = ctl;
     setProgress({});
     setNotice(null);
-    // 라이트판은 Sonnet 5.5 하나로 만든다. 정식판은 선택한 모델(비교 포함).
-    const keys: ModelKey[] =
-      input.edition === "lite" ? ["sonnet"] : mode === "both" ? ["opus", "sonnet"] : [mode];
+    const keys: ModelKey[] = mode === "both" ? ["opus", "sonnet"] : [mode];
     setStage({ step: "loading", input, keys });
     try {
       const results = await Promise.all(
@@ -306,7 +310,7 @@ function App({ initial }: { initial: Stage }) {
           <div className="flex w-full flex-col items-center gap-4">
             <IntakeForm onSubmit={handleIntakeSubmit} submitting={false} />
             <fieldset className="flex w-full max-w-md flex-col gap-2 rounded-2xl border border-rose-100 bg-white/60 px-4 py-3">
-              <legend className="px-1 text-xs font-medium text-ink">정식판 생성 방식 (라이트판은 기본 등급 하나로만 만들어요)</legend>
+              <legend className="px-1 text-xs font-medium text-ink">생성 모델</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {MODE_OPTIONS.map((o) => (
                   <label key={o.value} className="flex items-center gap-1.5 text-sm text-ink">

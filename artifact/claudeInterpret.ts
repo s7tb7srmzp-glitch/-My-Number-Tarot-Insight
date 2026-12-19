@@ -9,7 +9,16 @@
  */
 import { computeAllCards } from "@/lib/numerology";
 import { systemPromptFor, userPromptFor, reportToolFor } from "@/lib/reportPrompt";
-import { buildLiteFallback, findLiteIssues, liteToSections, normalizeLite } from "@/lib/liteReport";
+import {
+  applyLitePatch,
+  buildLiteFallback,
+  findLiteIssues,
+  formatIssues,
+  liteToSections,
+  normalizeLite,
+  verifyLiteData,
+  type LiteIssue,
+} from "@/lib/liteReport";
 import { buildFallbackNarrative } from "@/lib/fallbackNarrative";
 import { findReportIssues } from "@/lib/reportValidator";
 import type { AllCardsResult } from "@/lib/numerology";
@@ -187,8 +196,8 @@ export async function getInterpretationViaClaude(
     chars,
     failed,
   });
-  const input: IntakeInput =
-    rawInput.edition === "lite" ? { ...rawInput, questions: [] } : rawInput;
+  if (rawInput.edition === "lite") return getLiteViaClaude({ ...rawInput, questions: [] }, onProgress, signal, modelKey);
+  const input: IntakeInput = rawInput;
   const consultDate = input.consultDate ? new Date(input.consultDate) : new Date();
   const cards = computeAllCards(input.birth, consultDate);
 
@@ -235,7 +244,7 @@ export async function getInterpretationViaClaude(
 
   const contextWords = [input.name, input.occupation ?? "", ...input.questions];
   const check = (r: { sections: NarrativeSection[]; closing: string; summary?: unknown; actions?: unknown; lite?: LiteReport }) =>
-    r.lite ? findLiteIssues(r.lite, input, cards) : findReportIssues(r.sections, r.closing, cards, contextWords, {
+    findReportIssues(r.sections, r.closing, cards, contextWords, {
       summary: cleanList(r.summary),
       actions: cleanList(r.actions),
       age: input.age,
@@ -294,5 +303,129 @@ export async function getInterpretationViaClaude(
       aiFailureReason: describeSampleError(error),
       meta: makeMeta(0, 0, true),
     };
+  }
+}
+
+/**
+ * 라이트 리포트 생성: 한 번 쓰고, 검사기가 찾은 문제는 해당 항목만 고쳐 받는다(전체를 다시 쓰지 않는다).
+ * 계산·기간·이미지 검증은 프로그램이 따로 하고, 문제가 있으면 검수 박스에 표시한다.
+ */
+async function getLiteViaClaude(
+  input: IntakeInput,
+  onProgress: (p: Progress) => void,
+  signal: AbortSignal,
+  modelKey: ModelKey
+): Promise<InterpretResult> {
+  const choice = MODEL_CHOICES[modelKey];
+  const startedAt = Date.now();
+  const applied: { model?: string; tier?: string } = {};
+  const counts = { firstIssues: 0, rewrites: 0 };
+  const consultDate = input.consultDate ? new Date(input.consultDate) : new Date();
+  const cards = computeAllCards(input.birth, consultDate);
+  const dataProblems = verifyLiteData(input, cards).map((p) => `[계산 확인] ${p}`);
+  const meta = (chars: number, finalIssues: number, failed: boolean): RunMeta => ({
+    requestedModel: choice.model,
+    modelApplied: applied.model,
+    tierApplied: applied.tier,
+    ms: Date.now() - startedAt,
+    firstIssues: counts.firstIssues,
+    rewrites: counts.rewrites,
+    finalIssues,
+    chars,
+    failed,
+  });
+  const packResult = (lite: LiteReport, usedAI: boolean, warnings: string[], chars: number, failure?: string): InterpretResult => ({
+    cards,
+    lite,
+    sections: liteToSections(lite),
+    closing: lite.closing,
+    summary: lite.summary,
+    actions: lite.actions,
+    usedAI,
+    aiFailureReason: failure,
+    qualityWarnings: warnings.length ? warnings : undefined,
+    meta: meta(chars, warnings.length, !usedAI),
+  });
+
+  const sample = await getSample();
+  if (!sample) {
+    return packResult(
+      buildLiteFallback(input, cards),
+      false,
+      dataProblems,
+      0,
+      "Claude 앱 밖에서 열려서 AI를 부를 수 없어요. 카드 자료로 만든 기본 문장이에요."
+    );
+  }
+
+  const turns: Turn[] = [
+    {
+      role: "user",
+      content: `${systemPromptFor(input)}\n\n---\n\n${userPromptFor(input, cards)}\n\n---\n\n${formatInstruction(input)}`,
+    },
+  ];
+  const ask = async (phase: Progress["phase"], attempt: number, issues?: number) => {
+    const { text, truncated, modelApplied, modelTierApplied } = await sample(turns, {
+      modelTier: choice.tier,
+      ...(choice.model ? { model: choice.model, effort: choice.effort } : {}),
+      cache: false,
+      signal,
+      onText: ({ text: t }) => onProgress({ phase, attempt, chars: t.length, issues }),
+    });
+    applied.model = modelApplied;
+    applied.tier = modelTierApplied;
+    if (truncated) throw { code: "truncated", message: "truncated" };
+    return { text, parsed: parseJson(text) };
+  };
+  const check = (r: LiteReport): LiteIssue[] => findLiteIssues(r, input, cards);
+
+  try {
+    onProgress({ phase: "writing", attempt: 0, chars: 0 });
+    const first = await ask("writing", 0);
+    let lite = normalizeLite(first.parsed);
+    if (!lite) throw { code: "bad_format", message: "bad format" };
+    let text = first.text;
+    let issues = check(lite);
+    counts.firstIssues = issues.length;
+
+    for (let attempt = 1; attempt <= MAX_REWRITES && issues.length > 0; attempt++) {
+      try {
+        const targets = [...new Set(issues.map((i) => i.field).filter(Boolean))];
+        turns.push(
+          { role: "assistant", content: text },
+          {
+            role: "user",
+            content:
+              "검수에서 아래 문제가 나왔어요. 문제가 있는 항목만 고치고, 나머지 항목은 보내지 마세요.\n" +
+              '답은 {"fields": {"항목 경로": "고친 글"}} 형태의 JSON 하나로만 해주세요. ' +
+              '항목 경로는 대괄호 안의 이름(예: "core.mindset", "actions.1")을 그대로 쓰고, ' +
+              'year.excessTraits는 문자열 배열로 보내세요. [전체]로 표시된 문제는 관련된 항목을 골라 고쳐 주세요.\n' +
+              (targets.length ? `고칠 항목: ${targets.join(", ")}\n` : "") +
+              "- " +
+              formatIssues(issues),
+          }
+        );
+        counts.rewrites = attempt;
+        onProgress({ phase: "rewriting", attempt, chars: 0, issues: issues.length });
+        const retry = await ask("rewriting", attempt, issues.length);
+        const patched = applyLitePatch(lite, retry.parsed);
+        if (!patched) break;
+        const retryIssues = check(patched);
+        if (retryIssues.length > issues.length) break;
+        lite = patched;
+        text = JSON.stringify(lite);
+        issues = retryIssues;
+      } catch (retryError) {
+        if ((retryError as SampleError)?.code === "cancelled") throw retryError;
+        console.error("부분 수정 재요청 실패, 이전 결과를 사용합니다:", retryError);
+        break;
+      }
+    }
+    const warnings = [...dataProblems, ...issues.map((i) => (i.field ? `[${i.field}] ${i.message}` : i.message))];
+    return packResult(lite, true, warnings, JSON.stringify(lite).length);
+  } catch (error) {
+    if ((error as SampleError)?.code === "cancelled") throw error;
+    console.error("AI 해석 생성 실패, 기본 문장으로 대체합니다:", error);
+    return packResult(buildLiteFallback(input, cards), false, dataProblems, 0, describeSampleError(error));
   }
 }

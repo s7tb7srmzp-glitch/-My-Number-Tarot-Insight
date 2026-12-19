@@ -2,6 +2,8 @@ import CardBadge from "./CardBadge";
 import { groupSections } from "@/lib/sectionGrouping";
 import type { AllCardsResult } from "@/lib/numerology";
 import { ROLE_PERSONALITY, ROLE_SOUL } from "@/lib/liteReport";
+import { getCardById } from "@/lib/cardData";
+import { personalYearPeriod } from "@/lib/prompt";
 import type { IntakeInput, LiteReport, NarrativeSection } from "@/lib/types";
 
 type Props = {
@@ -48,57 +50,88 @@ function KeyLine({ text }: { text: string }) {
   );
 }
 
-/** 라이트 리포트 화면: 소제목 단위로 나뉜 구조 그대로 보여준다 */
-function LiteBody({ report, cards, nameLabel }: { report: LiteReport; cards: AllCardsResult; nameLabel: string }) {
+/** 라이트 리포트 화면: PDF와 같은 순서·소제목으로 보여준다 */
+function LiteBody({ report, cards, input }: { report: LiteReport; cards: AllCardsResult; input: IntakeInput }) {
+  const same = cards.personality === cards.soul;
+  const Y = getCardById(cards.thisYear);
+  const card = "flex flex-col gap-4 rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm sm:p-8";
   return (
     <>
-      <div className="flex flex-col gap-5 rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm sm:p-8">
-        <h2 className="text-center text-lg font-medium text-ink">타고난 나 · 성격과 영혼</h2>
+      <div className={card}>
+        <h2 className="text-center text-lg font-medium text-ink">한눈에 보는 나의 이야기</h2>
+        {["나의 타고난 힘", "반복하기 쉬운 행동 패턴", "올해의 핵심 메시지"].map((t, i) => (
+          <Part key={t} label={`${i + 1}. ${t}`} text={report.summary[i]} />
+        ))}
+      </div>
+
+      <div className={card}>
+        <h2 className="text-center text-lg font-medium text-ink">나를 구성하는 두 가지 카드</h2>
         <div className="flex justify-center gap-5">
           <CardBadge roleLabel="성격카드" cardId={cards.personality} highlight size="lg" />
           <CardBadge roleLabel="영혼카드" cardId={cards.soul} highlight size="lg" />
         </div>
         <p className="text-center text-xs leading-relaxed text-ink-soft">
-          {ROLE_PERSONALITY}
+          성격카드 · {ROLE_PERSONALITY}
           <br />
-          {ROLE_SOUL}
+          영혼카드 · {ROLE_SOUL}
         </p>
-        <KeyLine text={report.core.highlight} />
-        {report.core.sameCardNote && (
-          <div className="rounded-xl border border-rose-100 bg-white p-3 text-[15px] leading-relaxed text-ink">
-            <p className="text-xs text-rose-600">성격카드와 영혼카드가 같은 카드예요</p>
-            {report.core.sameCardNote}
-          </div>
-        )}
-        <Part label="타고난 강점" text={report.core.strengths} />
-        <Part label="주의해야 할 성향" text={report.core.cautions} />
-        <Part label="강점을 발휘하기 좋은 환경" text={report.core.environment} />
+        <Part label={same ? "두 카드가 같을 때" : "두 카드의 관계"} text={report.relation} />
       </div>
 
-      <div className="flex flex-col gap-5 rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm sm:p-8">
-        <h2 className="text-center text-lg font-medium text-ink">올해의 카드와 메시지</h2>
-        <p className="text-center text-xs text-ink-soft">
-          올해카드는 {nameLabel}의 생일을 기준으로 한 해가 나뉘어요.
-        </p>
+      <div className={card}>
+        <h2 className="text-center text-lg font-medium text-ink">타고난 기질과 행동 패턴</h2>
+        <KeyLine text={report.core.highlight} />
+        <Part label="사고방식과 움직이게 하는 동기" text={report.core.mindset} />
+        <Part label="강점이 지나칠 때" text={report.core.strengthChain} />
+        <Part label="관계와 갈등에서" text={report.core.relationships} />
+        <Part label="힘이 나는 환경" text={report.core.environment} />
+      </div>
+
+      <div className={card}>
+        <h2 className="text-center text-lg font-medium text-ink">올해의 카드</h2>
         <div className="flex justify-center">
           <CardBadge roleLabel="올해카드" cardId={cards.thisYear} highlight size="lg" />
         </div>
+        <p className="text-center text-xs text-ink-soft">
+          적용 기간 {personalYearPeriod(cards.anchorYear, input.birth.month, input.birth.day)} · {Y.yearCardTheme.title} · 키워드{" "}
+          {Y.keywords.join(" · ")}
+        </p>
+        <Part label="올해의 핵심 테마" text={report.year.theme} />
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="rounded-xl border border-rose-100 bg-white p-3">
             <p className="text-xs text-rose-600">활용할 에너지</p>
-            <p className="font-medium text-ink">{report.year.energyKeywords.join(" · ")}</p>
+            <p className="font-medium text-ink">{report.year.energyTraits.join(" · ")}</p>
             <p className="mt-1 leading-relaxed text-ink">{report.year.energyNote}</p>
           </div>
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
-            <p className="text-xs text-rose-600">주의할 부분</p>
-            <p className="font-medium text-ink">{report.year.cautionKeywords.join(" · ")}</p>
-            <p className="mt-1 leading-relaxed text-ink">{report.year.cautionNote}</p>
+            <p className="text-xs text-rose-600">주의할 과도한 성향</p>
+            <p className="font-medium text-ink">{report.year.excessTraits.join(" · ")}</p>
+            <p className="mt-1 leading-relaxed text-ink">{report.year.excessNote}</p>
           </div>
         </div>
-        <KeyLine text={report.year.highlight} />
-        <Part label="올해의 핵심 주제" text={report.year.theme} />
-        <Part label="활용하면 좋은 기회" text={report.year.opportunity} />
-        <Part label="주의해야 할 선택" text={report.year.choice} />
+      </div>
+
+      <div className={card}>
+        <h2 className="text-center text-lg font-medium text-ink">타고난 기질과 올해의 카드가 만날 때</h2>
+        <KeyLine text={report.combo.highlight} />
+        <Part label="일과 성장" text={report.combo.work} />
+        <Part label="금전과 선택" text={report.combo.money} />
+        <Part label="인간관계와 연애" text={report.combo.relationships} />
+        <Part label="나 자신과 내면의 변화" text={report.combo.inner} />
+        {report.combo.consultNote && <Part label="상담에서 나눈 고민과 함께 보면" text={report.combo.consultNote} />}
+      </div>
+
+      <div className={card}>
+        <h2 className="text-center text-lg font-medium text-ink">나를 위한 실천 가이드</h2>
+        <ul className="flex flex-col gap-2 text-[15px] leading-relaxed text-ink">
+          {report.actions.map((a, i) => (
+            <li key={i}>☐ {a}</li>
+          ))}
+        </ul>
+        <p className="text-[15px] leading-relaxed text-ink">{report.closing}</p>
+        {input.consult?.counselorNote?.trim() && (
+          <Part label="상담사의 한마디 (입력한 그대로 실려요)" text={input.consult.counselorNote.trim()} />
+        )}
       </div>
     </>
   );
@@ -157,7 +190,7 @@ export default function ResultView({
         </div>
       )}
 
-      {summary && summary.length > 0 && (
+      {!liteReport && summary && summary.length > 0 && (
         <div className="rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm sm:p-8">
           <h2 className="text-center text-lg font-medium text-ink">세 줄 요약</h2>
           <ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-relaxed text-ink">
@@ -169,7 +202,7 @@ export default function ResultView({
       )}
 
       {lite && liteReport ? (
-        <LiteBody report={liteReport} cards={cards} nameLabel={nameLabel} />
+        <LiteBody report={liteReport} cards={cards} input={input} />
       ) : (
         <>
       {/* 그룹 1: 타고난 나 (성격 + 영혼) */}
@@ -251,13 +284,13 @@ export default function ResultView({
         </div>
       )}
 
-      <div className="rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm backdrop-blur-sm sm:p-8">
-        <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-soft italic">
-          {closing}
-        </p>
-      </div>
+      {!liteReport && (
+        <div className="rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm backdrop-blur-sm sm:p-8">
+          <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-soft italic">{closing}</p>
+        </div>
+      )}
 
-      {actions && actions.length > 0 && (
+      {!liteReport && actions && actions.length > 0 && (
         <div className="rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm sm:p-8">
           <h2 className="text-center text-lg font-medium text-ink">오늘부터 해볼 세 가지</h2>
           <ul className="mt-3 flex flex-col gap-2 text-[15px] leading-relaxed text-ink">

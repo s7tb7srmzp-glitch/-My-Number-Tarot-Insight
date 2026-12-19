@@ -1,40 +1,125 @@
 /**
- * 라이트 리포트(타로 상담 후기 보너스)의 구조·검사·기본 문장.
+ * 라이트 리포트(타로 상담 후기 보너스) — 구조, 검사, 부분 수정, 기본 문장, 계산 검증.
  *
- * 정식판과 달리 소제목 단위로 나뉜 구조화된 내용을 쓴다. 이 파일에는
- * - 카드 페이지에 고정으로 들어가는 역할 설명,
- * - AI가 보낸 JSON을 LiteReport로 바로잡는 함수,
- * - 라이트에 맞춘 검사기(findLiteIssues),
- * - AI를 못 쓸 때의 기본 문장(buildLiteFallback)
- * 이 있다. 계산 방식과 카드별 해석 데이터(cardData.ts)는 건드리지 않는다.
+ * 역할 나누기
+ * - 프로그램이 정하는 것: 카드 번호·계산, 생일 기준 기간, 카드 이름·이미지·키워드,
+ *   카드 그림 설명(cardData.imagery)과 상징 해설(cardSymbols), 역할 설명 문장, 페이지 구성.
+ * - AI가 쓰는 것: 이 파일의 LiteReport 필드(관계 해석, 행동 패턴, 조합 해석, 실천 사항, 마무리).
+ *
+ * 계산 방식(numerology.ts)과 강의자료 기반 카드 데이터(cardData.ts)는 건드리지 않는다.
  */
 import { CARD_DATA, getCardById } from "./cardData";
-import type { AllCardsResult } from "./numerology";
+import { computeAllCards, type AllCardsResult } from "./numerology";
+import { personalYearPeriod } from "./prompt";
 import { findReportIssues } from "./reportValidator";
-import type { IntakeInput, LiteReport, NarrativeSection } from "./types";
+import type { ConsultInfo, IntakeInput, LiteReport, NarrativeSection } from "./types";
 
-/** 수비학을 처음 접하는 사람도 이해하도록 카드 페이지에 고정으로 넣는 역할 설명 (한 문장씩) */
-export const ROLE_PERSONALITY =
-  "성격카드는 다른 사람에게 보이는 나의 모습과, 일을 대하는 기본 태도를 보여주는 카드예요.";
-export const ROLE_SOUL =
-  "영혼카드는 겉으로 잘 드러나지 않는 마음 깊은 곳의 바람과 동기를 보여주는 카드예요.";
+// ---------------------------------------------------------------------------
+// 고정 문장 (프로그램)
+// ---------------------------------------------------------------------------
 
-/** 각 부분의 글자 수 범위 (공백 포함). 한 페이지에 들어가는 분량을 지키기 위한 값. */
+/** 카드 페이지에 고정으로 넣는 역할 설명. 의뢰서의 정의를 따랐다(강의자료 원문과 대조 필요). */
+export const ROLE_PERSONALITY = "외부로 드러나는 기질과, 세상에 대응하는 방식을 보여줘요.";
+export const ROLE_SOUL = "내면의 동기와, 내가 중요하게 여기는 가치를 보여줘요.";
+
+/** 표지 안내 문구 */
+export const LITE_COVER_NOTE =
+  "수비학 타로는 객관적인 심리검사나 확정적인 미래 예측이 아니에요. 생년월일의 숫자와 카드의 상징으로 나를 돌아보는 해석이에요.";
+
+/** 마지막 쪽 후기 감사 인사 */
+export const LITE_THANKS =
+  "상담 후 후기를 남겨 주셔서 감사해요. 이 리포트는 그 마음에 대한 답례로, 상담에서 다 나누지 못한 이야기를 정리해 드리는 자료예요.";
+
+/** 상담 주제 선택지 */
+export const CONSULT_TOPICS = [
+  "연애",
+  "재회",
+  "결혼",
+  "인간관계",
+  "직업 및 이직",
+  "학업 및 진로",
+  "금전",
+  "가족관계",
+  "자기 이해",
+] as const;
+
+// ---------------------------------------------------------------------------
+// 필드와 분량
+// ---------------------------------------------------------------------------
+
+/** 필드별 글자 수 범위(공백 포함). 모바일에서 읽을 수 있는 글자 크기로 각 쪽에 들어가도록 정한 값. */
 export const LITE_LIMITS = {
-  summaryLine: [14, 56],
-  sameCardNote: [40, 110],
-  strengths: [70, 170],
-  cautions: [65, 150],
-  environment: [55, 130],
-  coreHighlight: [14, 56],
-  note: [12, 56],
-  theme: [70, 170],
-  opportunity: [70, 170],
-  choice: [70, 170],
-  yearHighlight: [14, 56],
-  action: [12, 56],
-  closing: [20, 110],
+  summary: [18, 62],
+  relation: [90, 150],
+  "core.highlight": [16, 56],
+  "core.mindset": [80, 125],
+  "core.strengthChain": [100, 160],
+  "core.relationships": [80, 125],
+  "core.environment": [45, 90],
+  "year.theme": [70, 130],
+  "year.energyNote": [25, 70],
+  "year.excessNote": [25, 70],
+  "combo.highlight": [16, 56],
+  "combo.work": [120, 220],
+  "combo.money": [120, 220],
+  "combo.relationships": [120, 220],
+  "combo.inner": [120, 220],
+  "combo.consultNote": [100, 220],
+  actions: [15, 64],
+  closing: [50, 120],
 } as const satisfies Record<string, readonly [number, number]>;
+
+export const FIELD_LABELS: Record<string, string> = {
+  "summary.0": "한눈에 보기 ① 나의 타고난 힘",
+  "summary.1": "한눈에 보기 ② 반복하기 쉬운 행동 패턴",
+  "summary.2": "한눈에 보기 ③ 올해의 핵심 메시지",
+  relation: "두 카드의 관계",
+  "core.highlight": "기질 페이지 핵심 문장",
+  "core.mindset": "사고방식과 동기",
+  "core.strengthChain": "강점이 지나칠 때",
+  "core.relationships": "관계와 갈등에서",
+  "core.environment": "힘이 나는 환경",
+  "year.theme": "올해의 핵심 테마",
+  "year.energyTraits": "활용할 에너지(짧은 이름)",
+  "year.energyNote": "활용할 에너지 설명",
+  "year.excessTraits": "주의할 과도한 성향(짧은 이름)",
+  "year.excessNote": "주의할 과도한 성향 설명",
+  "combo.highlight": "조합 페이지 핵심 문장",
+  "combo.work": "일과 성장",
+  "combo.money": "금전과 선택",
+  "combo.relationships": "인간관계와 연애",
+  "combo.inner": "나 자신과 내면의 변화",
+  "combo.consultNote": "상담에서 나눈 고민과 함께",
+  "actions.0": "실천 1",
+  "actions.1": "실천 2",
+  "actions.2": "실천 3",
+  closing: "마무리 메시지",
+};
+
+const LIST_FIELDS = ["year.energyTraits", "year.excessTraits"];
+const TEXT_FIELDS = Object.keys(FIELD_LABELS).filter((f) => !LIST_FIELDS.includes(f));
+
+export type LiteIssue = { field?: string; message: string };
+
+export function getField(r: LiteReport, path: string): unknown {
+  return path.split(".").reduce<unknown>((o, k) => (o == null ? undefined : (o as Record<string, unknown>)[k]), r);
+}
+
+function setField(r: LiteReport, path: string, value: unknown) {
+  const keys = path.split(".");
+  let o = r as unknown as Record<string, unknown>;
+  for (const k of keys.slice(0, -1)) o = o[k] as Record<string, unknown>;
+  o[keys[keys.length - 1]] = value;
+}
+
+/** 상담 정보가 하나라도 입력됐는지 */
+export function hasConsult(c?: ConsultInfo): boolean {
+  return !!c && [c.topic, c.concern, c.message].some((v) => !!v?.trim());
+}
+
+// ---------------------------------------------------------------------------
+// 정규화·병합
+// ---------------------------------------------------------------------------
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const list = (v: unknown, max: number): string[] =>
@@ -44,75 +129,91 @@ const list = (v: unknown, max: number): string[] =>
         .map((x) => x.trim())
         .slice(0, max)
     : [];
+const obj = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
 /** AI가 돌려준 JSON을 LiteReport로 바로잡는다. 꼭 필요한 글이 하나라도 비면 null. */
 export function normalizeLite(raw: unknown): LiteReport | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const core = (r.core && typeof r.core === "object" ? r.core : {}) as Record<string, unknown>;
-  const year = (r.year && typeof r.year === "object" ? r.year : {}) as Record<string, unknown>;
-
+  const core = obj(r.core);
+  const year = obj(r.year);
+  const combo = obj(r.combo);
   const report: LiteReport = {
     summary: list(r.summary, 3),
+    relation: str(r.relation),
     core: {
-      sameCardNote: str(core.sameCardNote) || undefined,
-      strengths: str(core.strengths),
-      cautions: str(core.cautions),
-      environment: str(core.environment),
       highlight: str(core.highlight),
+      mindset: str(core.mindset),
+      strengthChain: str(core.strengthChain),
+      relationships: str(core.relationships),
+      environment: str(core.environment),
     },
     year: {
-      energyKeywords: list(year.energyKeywords, 3),
-      cautionKeywords: list(year.cautionKeywords, 3),
-      energyNote: str(year.energyNote),
-      cautionNote: str(year.cautionNote),
       theme: str(year.theme),
-      opportunity: str(year.opportunity),
-      choice: str(year.choice),
-      highlight: str(year.highlight),
+      energyTraits: list(year.energyTraits, 2),
+      energyNote: str(year.energyNote),
+      excessTraits: list(year.excessTraits, 2),
+      excessNote: str(year.excessNote),
+    },
+    combo: {
+      highlight: str(combo.highlight),
+      work: str(combo.work),
+      money: str(combo.money),
+      relationships: str(combo.relationships),
+      inner: str(combo.inner),
+      consultNote: str(combo.consultNote) || undefined,
     },
     actions: list(r.actions, 3),
     closing: str(r.closing),
   };
-
-  const required = [
-    report.core.strengths,
-    report.core.cautions,
-    report.core.environment,
-    report.core.highlight,
-    report.year.energyNote,
-    report.year.cautionNote,
-    report.year.theme,
-    report.year.opportunity,
-    report.year.choice,
-    report.year.highlight,
-    report.closing,
-  ];
-  if (required.some((t) => !t)) return null;
-  if (report.summary.length !== 3 || report.actions.length !== 3) return null;
+  const required = TEXT_FIELDS.filter((f) => f !== "combo.consultNote" && !/^(summary|actions)\./.test(f));
+  if (required.some((f) => !getField(report, f))) return null;
+  if (report.summary.length !== 3 || report.actions.length !== 3 || report.year.excessTraits.length === 0 || report.year.energyTraits.length === 0) return null;
   return report;
 }
 
-/** 검사기·화면 호환용으로 core/flow 섹션 두 개로 합친다. */
-export function liteCoreText(r: LiteReport): string {
-  return [r.core.sameCardNote, r.core.strengths, r.core.cautions, r.core.environment, r.core.highlight]
-    .filter(Boolean)
-    .join(" ");
+/**
+ * 부분 수정 결과를 합친다. AI가 {"fields": {"core.mindset": "..."}} 형태로 고친 항목만 보내면
+ * 그 항목만 바꾸고, 전체 리포트를 다시 보냈으면 전체를 받아들인다.
+ */
+export function applyLitePatch(base: LiteReport, raw: unknown): LiteReport | null {
+  const whole = normalizeLite(raw);
+  if (whole) return whole;
+  const fields = obj(obj(raw).fields ?? raw);
+  const next: LiteReport = structuredClone(base);
+  let changed = 0;
+  for (const [path, value] of Object.entries(fields)) {
+    if (!(path in FIELD_LABELS)) continue;
+    if (LIST_FIELDS.includes(path)) {
+      const v = list(value, 2);
+      if (v.length) {
+        setField(next, path, v);
+        changed++;
+      }
+    } else if (typeof value === "string" && (value.trim() || path === "combo.consultNote")) {
+      setField(next, path, value.trim() || undefined);
+      changed++;
+    }
+  }
+  return changed ? next : null;
 }
-export function liteYearText(r: LiteReport): string {
-  return [
-    r.year.energyNote,
-    r.year.cautionNote,
-    r.year.theme,
-    r.year.opportunity,
-    r.year.choice,
-    r.year.highlight,
-  ].join(" ");
-}
+
+/** 검사기·화면 호환용 섹션 (쪽 단위로 나눠 반복 검사가 쪽 사이에서도 작동하게 한다) */
 export function liteToSections(r: LiteReport): NarrativeSection[] {
   return [
-    { heading: "성격과 영혼(타고난 나)", body: liteCoreText(r), group: "core" },
-    { heading: "올해의 메시지", body: liteYearText(r), group: "flow" },
+    { heading: "두 카드의 관계", body: r.relation, group: "core" },
+    {
+      heading: "타고난 기질과 행동 패턴",
+      body: [r.core.highlight, r.core.mindset, r.core.strengthChain, r.core.relationships, r.core.environment].join(" "),
+      group: "core",
+    },
+    { heading: "올해의 카드", body: [r.year.theme, r.year.energyNote, r.year.excessNote].join(" "), group: "flow" },
+    { heading: "일과 성장 · 금전과 선택", body: [r.combo.highlight, r.combo.work, r.combo.money].join(" "), group: "flow" },
+    {
+      heading: "인간관계와 연애 · 나 자신과 내면의 변화",
+      body: [r.combo.relationships, r.combo.inner, r.combo.consultNote ?? ""].join(" ").trim(),
+      group: "flow",
+    },
   ];
 }
 
@@ -120,15 +221,24 @@ export function liteToSections(r: LiteReport): NarrativeSection[] {
 // 검사기
 // ---------------------------------------------------------------------------
 
-/** 상투적이거나 지나치게 구어적인 표현 (반복을 줄이기 위해 라이트에서는 쓰지 않는다) */
+/** 의미 없이 반복되기 쉬운 상투 표현과 어색한 구어 */
 const STOCK_EXPRESSIONS = [
   "마음의 소리",
-  "맞닿아",
+  "삶의 나침반",
+  "나침반이 되어",
+  "내면에서 빛나",
+  "가능성의 문",
+  "문이 열려",
+  "든든한 바탕",
   "든든한",
+  "자신의 방향을 찾아",
+  "마음의 흐름",
+  "좋은 결과로 이어질",
+  "응원하겠습니다",
+  "응원할게요",
+  "맞닿아",
   "빛나",
-  "빛이 나",
   "빛을 발",
-  "하루 묵혀",
   "묵혀",
   "판을 짜",
   "판을 짠",
@@ -137,299 +247,387 @@ const STOCK_EXPRESSIONS = [
   "끌고 가",
   "소란",
   "한결같",
-  "손잡이",
 ];
 
-/** 지나치게 가벼운 구어체 */
-const COLLOQUIAL = [/잖아요/, /거든요/, /랍니다/, /[ㅋㅎ]{2,}/, /이랑 /, /했죠[.?!]/];
+const COLLOQUIAL = [/잖아요/, /거든요/, /랍니다/, /[ㅋㅎ]{2,}/, /했죠[.?!]/];
 
-/** 결과를 보장하거나 부정적인 사건을 확정하는 표현 */
-const GUARANTEES = [
-  /(반드시|틀림없이|100\s?%|무조건|꼭)[^.!?\n]{0,25}(될|좋아질|성공|이뤄|풀릴|생길|올)/,
-  /(보장|장담)(해요|합니다|할게요|할 수)/,
-  /(반드시|틀림없이|꼭|분명히)[^.!?\n]{0,25}(실패|이별|손해|손실|사고|병|다치|잃)/,
-  /(실패|이별|손해|손실|사고|이혼|파산)[^.!?\n]{0,12}(하게 될|겪게 될|당하게 될)/,
+/** 결과를 보장하거나, 사건·질병·관계 결과를 확정하는 표현 */
+const CERTAINTY: [RegExp, string][] = [
+  [/(반드시|틀림없이|100\s?%|무조건|꼭)[^.!?\n]{0,25}(될|좋아질|성공|이뤄|이루어|풀릴|생길|올 거|만나)/, "결과를 보장하는 표현"],
+  [/(보장|장담)(해요|합니다|할게요|할 수)/, "결과를 보장하는 표현"],
+  [/걱정할 필요(가)? 없/, "근거 없는 안심"],
+  [/(재회|결혼|승진|취업|합격|이직|연애|만남|성사)[^.!?\n]{0,15}(하게 될 거|할 거예요|될 거예요|이루어질 거|성공할 거|가능할 거예요)/, "관계·진로의 결과를 확정하는 표현"],
+  [/(사고|질병|병에|병이|이별|파산|손실|실패|이혼)[^.!?\n]{0,15}(생길 거|일어날 거|겪게 될|찾아올 거|하게 될 거|당하게)/, "나쁜 사건을 예고하는 표현"],
+  [/(반드시|틀림없이|분명히)[^.!?\n]{0,15}(실패|이별|손해|사고|다치|잃)/, "나쁜 사건을 예고하는 표현"],
+  [/당신은|그대는/, "단정하는 2인칭 표현"],
+  [/(틀림없이|분명히)\s?[^.!?\n]{0,12}(사람|성격)이에요/, "성격을 단정하는 표현"],
 ];
 
-/** 어느 리포트에나 습관처럼 붙는 일반적인 자기계발 조언 (카드 조합과 상관없이 쓰이는 문장) */
+/** 어느 리포트에나 습관처럼 붙는 일반적인 자기계발 조언 */
 const GENERIC_ADVICE: [RegExp, string][] = [
   [/(큰|중요한)\s?(지출|결정|소비|선택)[^.!?\n]{0,14}(미루|하루|며칠|시간을\s?두|묵)/, "큰 결정·지출을 미루라는 조언"],
-  [/(하루|며칠|이틀)\s?(정도\s?)?(시간을\s?)?(두|미루|쉬|지난)/, "하루·며칠 시간을 두라는 조언"],
+  [/(하루|며칠|이틀)\s?(정도\s?)?(시간을\s?)?(두고|미루|쉬어|지난 뒤)/, "하루·며칠 시간을 두라는 조언"],
   [/마음을\s?(돌아|들여다|살펴)/, "마음을 돌아보라는 조언"],
   [/우선순위/, "우선순위 정하기"],
-  [/나만을\s?위한\s?시간|나를\s?위한\s?시간/, "나만을 위한 시간 갖기"],
-  [/시간을\s?두고\s?(다시\s?)?(검토|확인|생각)/, "시간을 두고 다시 검토하기"],
+  [/나만을\s?위한\s?시간|나를\s?위한\s?시간/, "나를 위한 시간 갖기"],
   [/(충분히|푹)\s?(쉬|휴식)/, "충분히 쉬라는 조언"],
+  [/감사\s?일기|명상(을|하)/, "감사 일기·명상 같은 일반 습관"],
 ];
 
-/** 카드 자료에 근거가 없으면 임의로 덧붙이지 않는 주제(건강·금전·생활) */
-const OFF_TOPIC_WORDS = ["건강", "수면", "운동", "식사", "식단", "병원", "지출", "소비", "저축", "투자", "재정", "금전", "돈", "생활 습관", "생활습관"];
+/** 카드 자료나 상담 내용에 근거가 없으면 덧붙이지 않는 주제 */
+const HEALTH_WORDS = ["건강", "수면", "운동", "식사", "식단", "병원", "피로", "질병", "안전사고"];
+const MONEY_WORDS = ["지출", "소비", "저축", "투자", "재정", "금전", "돈", "계약", "대출"];
 
-/** 라이트에는 올해카드만 있다 */
+/** 두 글자 직업 이름 중 일상어와 겹치지 않는 것만 검사한다(상담·돌봄·교육·기획 같은 말은 제외) */
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const JOB_NOUNS_2 = ["강사", "작가", "기자", "법관", "교사", "코치", "감독", "군인", "경찰", "경호", "심판"];
+
 const OTHER_YEAR_CARDS = /(작년|내년|내후년)\s?(의\s?)?(카드|해)(?![가-힣])/;
-
-/** 날짜·기간은 카드 페이지에 있으니 본문에서 되풀이하지 않는다 */
 const DATE_IN_BODY = /\d{4}\s?[년.]\s?\d{1,2}|\d{1,2}월\s?\d{1,2}일/;
-
-/** 역할 설명은 카드 페이지에 고정 문장이 있으니 본문에서 다시 설명하지 않는다 */
-const ROLE_REDEFINED = /(성격카드|영혼카드)(는|란|가)[^.!?\n]{0,36}(보여주는|나타내는|뜻하는|의미하는)\s?카드/;
-
+const ROLE_REDEFINED = /(성격카드|영혼카드)(는|란)[^.!?\n]{0,30}(보여주는|나타내는|뜻하는|의미하는)\s?카드/;
+const FAKE_CONSULT = /상담(에서|때|중에|하면서)|나눈 이야기|말씀하신|이야기하신/;
 const JOSA_END = /(으로|에서|에게|에는|이며|이고|처럼|까지|부터|이|가|을|를|은|는|의|에|와|과|로|도|만)$/;
 
 function splitSentences(text: string): string[] {
   return text.split(/(?<=[.?!])\s+|\n/).filter((s) => s.trim());
 }
 
-function inRange(text: string, [min, max]: readonly [number, number]): boolean {
-  return text.length >= min && text.length <= max;
+function allTextFields(r: LiteReport): [string, string][] {
+  return TEXT_FIELDS.map((f) => [f, getField(r, f)] as [string, unknown]).filter(
+    (x): x is [string, string] => typeof x[1] === "string" && x[1] !== ""
+  );
+}
+
+/** 지적 문장 속 따옴표 안의 글이 어느 필드에 있는지 찾는다 */
+function locate(r: LiteReport, message: string): string | undefined {
+  const quoted = [...message.matchAll(/"([^"]{4,})"/g)].map((m) => m[1].replace(/…$/, ""));
+  for (const q of quoted) {
+    const hit = allTextFields(r).find(([, t]) => t.includes(q));
+    if (hit) return hit[0];
+  }
+  return undefined;
 }
 
 /**
  * 라이트 리포트의 문제를 찾는다. 비어 있으면 통과.
- * 각 항목은 AI에게 그대로 되돌려 줄 수 있는 지적 문장이다.
+ * field가 있으면 그 항목만 고치면 되는 문제이고, 없으면 여러 항목에 걸친 문제다.
  */
-export function findLiteIssues(
-  report: LiteReport,
-  input: IntakeInput,
-  cards: AllCardsResult
-): string[] {
-  const issues: string[] = [];
+export function findLiteIssues(report: LiteReport, input: IntakeInput, cards: AllCardsResult): LiteIssue[] {
+  const issues: LiteIssue[] = [];
+  const add = (message: string, field?: string) => issues.push({ field, message });
   const sameCard = cards.personality === cards.soul;
-  const yearCard = getCardById(cards.thisYear);
+  const consult = hasConsult(input.consult);
+  const consultText = [input.consult?.topic, input.consult?.concern, input.consult?.message].filter(Boolean).join(" ");
+  const fields = allTextFields(report);
+  const allText = fields.map(([, t]) => t).join("\n");
+  const P = getCardById(cards.personality);
+  const S = getCardById(cards.soul);
+  const Y = getCardById(cards.thisYear);
+  const involved = [...new Map([P, S, Y].map((c) => [c.id, c])).values()];
 
-  // 1) 분량·형식
-  const lengthChecks: [string, string, readonly [number, number]][] = [
-    ["성격 분석의 타고난 강점", report.core.strengths, LITE_LIMITS.strengths],
-    ["성격 분석의 주의해야 할 성향", report.core.cautions, LITE_LIMITS.cautions],
-    ["성격 분석의 강점을 발휘하기 좋은 환경", report.core.environment, LITE_LIMITS.environment],
-    ["성격 페이지 핵심 문장", report.core.highlight, LITE_LIMITS.coreHighlight],
-    ["활용할 에너지 설명", report.year.energyNote, LITE_LIMITS.note],
-    ["주의할 부분 설명", report.year.cautionNote, LITE_LIMITS.note],
-    ["올해의 핵심 주제", report.year.theme, LITE_LIMITS.theme],
-    ["활용하면 좋은 기회", report.year.opportunity, LITE_LIMITS.opportunity],
-    ["주의해야 할 선택", report.year.choice, LITE_LIMITS.choice],
-    ["올해 메시지 핵심 문장", report.year.highlight, LITE_LIMITS.yearHighlight],
-    ["마무리 글", report.closing, LITE_LIMITS.closing],
-  ];
-  if (report.core.sameCardNote) {
-    lengthChecks.push(["두 카드가 같을 때의 해석", report.core.sameCardNote, LITE_LIMITS.sameCardNote]);
-  }
-  report.summary.forEach((s, i) => lengthChecks.push([`3줄 요약 ${i + 1}번`, s, LITE_LIMITS.summaryLine]));
-  report.actions.forEach((s, i) => lengthChecks.push([`실천 사항 ${i + 1}번`, s, LITE_LIMITS.action]));
-  for (const [label, text, range] of lengthChecks) {
-    if (!inRange(text, range)) {
-      issues.push(`${label}이(가) ${text.length}자예요. ${range[0]}~${range[1]}자로 맞춰주세요. (한 페이지에 들어가야 해요.)`);
+  // 1) 분량
+  for (const [f, t] of fields) {
+    const key = f.replace(/\.\d$/, "") as keyof typeof LITE_LIMITS;
+    const range = LITE_LIMITS[key];
+    if (range && (t.length < range[0] || t.length > range[1])) {
+      add(`${FIELD_LABELS[f]}이(가) ${t.length}자예요. ${range[0]}~${range[1]}자로 맞춰주세요.`, f);
     }
   }
-  for (const [label, text] of [
-    ["성격 페이지 핵심 문장", report.core.highlight],
-    ["올해 메시지 핵심 문장", report.year.highlight],
-  ] as const) {
-    if (splitSentences(text).length > 1) issues.push(`${label}은 한 문장이어야 해요.`);
+  for (const f of ["core.highlight", "combo.highlight"]) {
+    if (splitSentences(String(getField(report, f))).length > 1) add(`${FIELD_LABELS[f]}은 한 문장이어야 해요.`, f);
+  }
+  if (consult && !report.combo.consultNote) {
+    add("상담 정보가 입력됐는데 상담에서 나눈 고민과 카드의 관점(combo.consultNote)이 비어 있어요. 써주세요.", "combo.consultNote");
   }
 
-  // 2) 같은 카드 해석은 두 카드가 같을 때만
-  if (sameCard && !report.core.sameCardNote) {
-    issues.push("성격카드와 영혼카드가 같은 카드인데 두 카드가 같다는 것의 해석(sameCardNote)이 없어요. 1~2문장으로 써주세요.");
-  }
-  if (!sameCard && report.core.sameCardNote) {
-    issues.push("성격카드와 영혼카드가 서로 다른 카드인데 sameCardNote를 썼어요. 비워주세요.");
-  }
-  const coreText = liteCoreText(report);
-  if (!sameCard && /(성격카드와 영혼카드|두 카드)[^.!?\n]{0,14}(같|모두|동일)/.test(coreText)) {
-    issues.push("두 카드가 다른데 '같은 카드'라는 취지로 썼어요. 서로 다른 카드로 서술해주세요.");
+  // 2) 올해카드의 과도한 성향: 카드 키워드(긍정·중립) 자체를 주의할 것으로 분류하지 않는다
+  const allKeywords = new Set(CARD_DATA.flatMap((c) => c.keywords));
+  for (const t of report.year.excessTraits) {
+    if (allKeywords.has(t)) {
+      add(`주의할 과도한 성향에 카드 키워드("${t}") 자체를 넣었어요. 키워드가 지나칠 때의 모습(예: "지나치게 엄격한 기준")으로 이름 붙여주세요.`, "year.excessTraits");
+    } else if (t.length < 3 || t.length > 14) {
+      add(`주의할 과도한 성향 "${t}"은(는) 3~14자의 짧은 이름으로 써주세요.`, "year.excessTraits");
+    }
   }
 
-  // 3) 올해카드 키워드 나누기: 카드의 키워드 3개를 빠짐없이, 겹치지 않게 두 쪽에 나눠 담는다
-  const expected = [...yearCard.keywords].sort().join("|");
-  const given = [...report.year.energyKeywords, ...report.year.cautionKeywords].sort().join("|");
-  if (expected !== given || report.year.energyKeywords.length === 0 || report.year.cautionKeywords.length === 0) {
-    issues.push(
-      `올해카드 키워드는 "${yearCard.keywords.join(", ")}" 세 개를 한 개도 빼거나 바꾸지 말고 ` +
-        "energyKeywords와 cautionKeywords에 나눠 담아주세요. 두 쪽 모두 최소 1개는 있어야 하고 서로 겹치면 안 돼요."
-    );
+  for (const t of report.year.energyTraits) {
+    if (t.length < 3 || t.length > 14) add(`활용할 에너지 "${t}"은(는) 3~14자의 짧은 이름으로 써주세요.`, "year.energyTraits");
+  }
+  if (report.year.energyTraits.some((t) => report.year.excessTraits.includes(t))) {
+    add("활용할 에너지와 주의할 과도한 성향에 같은 이름이 있어요. 긍정적인 면과 지나칠 때의 모습으로 나눠주세요.", "year.excessTraits");
   }
 
-  // 4) 정식판 검사기를 합친 글에 적용 (금지 표현, 반복, 사실 오류, 콜드리딩, AI투 등)
-  const contextWords = [input.name, input.occupation ?? ""];
-  issues.push(
-    ...findReportIssues(liteToSections(report), report.closing, cards, contextWords, {
-      summary: report.summary,
-      actions: report.actions,
-      age: input.age,
-      occupation: input.occupation,
-    })
-  );
+  // 3) 두 카드의 관계
+  if (sameCard && /(완전히|반드시|항상|100\s?%)\s?[^.!?\n]{0,8}(같|일치)/.test(report.relation)) {
+    add("두 카드가 같다고 해서 겉과 속이 반드시 일치한다고 단정했어요. 공통으로 강조되는 기질로 설명하고, 사람마다 다르게 나타날 수 있다는 여지를 두세요.", "relation");
+  }
+  if (!sameCard && /같은 카드|두 카드가 같/.test(report.relation)) {
+    add("성격카드와 영혼카드가 서로 다른데 같은 카드처럼 썼어요. 보완하거나 긴장하는 관계로 설명해주세요.", "relation");
+  }
 
-  const bodyPieces = [coreText, liteYearText(report), report.closing, ...report.summary, ...report.actions];
-  const allText = bodyPieces.join("\n");
-  const sentences = splitSentences(allText);
+  // 4) 상담 정보: 없는데 지어내지 않는다
+  if (!consult) {
+    if (report.combo.consultNote) add("상담 정보가 입력되지 않았는데 consultNote를 썼어요. 비워주세요.", "combo.consultNote");
+    const fake = fields.find(([, t]) => FAKE_CONSULT.test(t));
+    if (fake) {
+      add(`상담 정보가 입력되지 않았는데 상담에서 나눈 이야기처럼 쓴 부분이 있어요("${fake[1].match(FAKE_CONSULT)![0]}"). 카드 해석만으로 써주세요.`, fake[0]);
+    }
+  }
 
-  // 5) 표현: 상투어, 구어체, 보장·확정
+  // 5) 정식판 검사기 공용 규칙 (금지 표현, 콜드리딩, AI투, 반복, 그림 동작 지어내기 등)
+  const occupationText = `${input.occupation ?? ""} ${consultText}`;
+  const ageForCheck = /이직|승진|퇴직/.test(consultText) ? undefined : input.age;
+  const shared = findReportIssues(
+    liteToSections(report),
+    report.closing,
+    cards,
+    [input.name, input.occupation ?? "", consultText],
+    { summary: report.summary, actions: report.actions, age: ageForCheck, occupation: input.occupation }
+  ).filter((m) => !/직업 이름\(|분야를 여러 개/.test(m)); // 직업 이름은 아래에서 라이트 기준으로 따로 검사
+  for (const m of shared) add(m, locate(report, m));
+
+  // 6) 표현
   for (const phrase of STOCK_EXPRESSIONS) {
-    if (allText.includes(phrase)) {
-      issues.push(`"${phrase}" 같은 상투적이거나 지나치게 구어적인 표현이 있어요. 구체적이고 담백한 말로 바꿔주세요.`);
-    }
+    const hit = fields.find(([, t]) => t.includes(phrase));
+    if (hit) add(`"${phrase}" 같은 상투적이거나 어색한 표현이 있어요. 무엇을 어떻게 하는지 구체적으로 바꿔주세요.`, hit[0]);
   }
   for (const re of COLLOQUIAL) {
-    const m = allText.match(re);
-    if (m) issues.push(`"${m[0].trim()}"처럼 지나치게 가벼운 말투가 있어요. 차분한 해요체로 바꿔주세요.`);
+    const hit = fields.find(([, t]) => re.test(t));
+    if (hit) add(`"${hit[1].match(re)![0]}"처럼 지나치게 가벼운 말투가 있어요. 차분한 해요체로 바꿔주세요.`, hit[0]);
   }
-  for (const re of GUARANTEES) {
-    const hit = sentences.find((s) => re.test(s));
+  for (const [re, label] of CERTAINTY) {
+    const hit = fields.find(([, t]) => re.test(t));
     if (hit) {
-      issues.push(
-        `"${hit.slice(0, 30)}…"처럼 결과를 보장하거나 안 좋은 일을 확정하는 문장이 있어요. "~할 수 있어요", "~한 흐름이에요"처럼 가능성과 흐름으로 바꿔주세요.`
-      );
-      break;
+      add(`${label}이 있어요("${hit[1].match(re)![0]}"). 가능성과 경향으로 쓰고, 내담자가 스스로 판단할 여지를 남겨주세요.`, hit[0]);
     }
   }
-  const formal = sentences.filter((s) => /(습니다|입니다)[.!]?$/.test(s.trim())).length;
-  if (formal >= 3) issues.push("합쇼체(~습니다)와 해요체가 섞여 있어요. 해요체로 통일해주세요.");
+  for (const [f, t] of fields) {
+    if (splitSentences(t).filter((s) => /(습니다|입니다)[.!]?$/.test(s.trim())).length >= 2) {
+      add("합쇼체(~습니다)가 섞여 있어요. 해요체로 통일해주세요.", f);
+    }
+  }
+  // 같은 어미가 네 문장 이어지면 단조롭다
+  for (const [f, t] of fields) {
+    const ends = splitSentences(t).map((s) => s.replace(/[.!?\s]+$/, "").slice(-3));
+    for (let i = 0; i + 3 < ends.length; i++) {
+      if (ends[i] === ends[i + 1] && ends[i] === ends[i + 2] && ends[i] === ends[i + 3]) {
+        add(`"~${ends[i]}"로 끝나는 문장이 네 번 이어져요. 문장 끝을 자연스럽게 바꿔주세요.`, f);
+        break;
+      }
+    }
+  }
+  if (input.name?.trim()) {
+    const count = allText.split(input.name.trim()).length - 1;
+    if (count > 2) add(`이름이 본문에 ${count}번 나와요. 두 번 이하로 줄여주세요.`);
+  }
 
-  // 6) 중복·범위: 날짜, 다른 해의 카드, 역할 설명
-  if (DATE_IN_BODY.test(allText)) {
-    issues.push("본문에 날짜나 기간이 들어 있어요. 올해카드의 기간은 카드 페이지에 있으니 본문에서는 빼주세요.");
-  }
-  if (OTHER_YEAR_CARDS.test(allText)) {
-    issues.push("작년·내년 카드를 언급했어요. 이 리포트는 성격카드, 영혼카드, 올해카드만 다뤄요.");
-  }
-  if (ROLE_REDEFINED.test(allText)) {
-    issues.push("성격카드·영혼카드가 무엇인지 다시 설명하고 있어요. 그 설명은 카드 페이지에 이미 있으니 해석만 써주세요.");
-  }
+  // 7) 범위: 날짜, 다른 해의 카드, 역할 재설명
+  const dateHit = fields.find(([, t]) => DATE_IN_BODY.test(t));
+  if (dateHit) add('본문에 날짜나 기간이 들어 있어요. 기간은 카드 페이지에 있으니 본문에서는 "올해"라고만 써주세요.', dateHit[0]);
+  const otherYear = fields.find(([, t]) => OTHER_YEAR_CARDS.test(t));
+  if (otherYear) add("작년·내년 카드를 언급했어요. 이 리포트는 성격카드, 영혼카드, 올해카드만 다뤄요.", otherYear[0]);
+  const roleHit = fields.find(([, t]) => ROLE_REDEFINED.test(t));
+  if (roleHit) add("성격카드·영혼카드의 정의를 다시 설명하고 있어요. 정의는 카드 페이지에 있으니 해석만 써주세요.", roleHit[0]);
 
-  // 7) 카드 그림 묘사는 카드 이미지 페이지에만
-  const involved = [...new Set([cards.personality, cards.soul, cards.thisYear])].map((id) => getCardById(id));
+  // 8) 카드 그림 묘사는 프로그램이 카드 페이지에 넣는다
   const involvedNames = new Set(involved.flatMap((c) => [c.nameKo, ...c.nameKo.split(" ")]));
   const imageryNouns = [
     ...new Set(
       involved
         .map((c) => c.imagery)
         .join(" ")
-        .replace(/[,.]/g, " ")
+        .replace(/[,.·]/g, " ")
         .split(/\s+/)
         .map((w) => w.replace(JOSA_END, ""))
         .filter(
           (w) =>
             w.length >= 2 &&
             !/[요다고며서아어이]$/.test(w) &&
-            !["아래", "뒤로", "앞에", "위에", "머리", "가진", "입은", "있는", "모습", "다른", "함께"].includes(w) &&
+            !["아래", "뒤로", "앞에", "위에", "머리", "가진", "입은", "있는", "모습", "다른", "함께", "하나", "작은"].includes(w) &&
             !involvedNames.has(w)
         )
     ),
   ];
-  const imagerySentence = sentences.find((s) => {
-    const hits = imageryNouns.filter((n) => s.includes(n));
-    return hits.length >= 2 || hits.some((n) => n.length >= 3);
-  });
-  if (imagerySentence) {
-    issues.push(
-      `"${imagerySentence.slice(0, 30)}…"처럼 카드 그림을 묘사하는 문장이 있어요. 그림 설명은 카드 이미지 페이지에만 있고, 해석 글에서는 그림을 다시 묘사하지 말고 카드가 뜻하는 성향과 흐름만 써주세요.`
-    );
-  }
-
-  // 8) 내담자가 알려주지 않은 직업을 만들어내지 않는다 (카드 자료의 직업 이름이 그대로 나오는 경우)
-  const careerTokens = [
-    ...new Set(
-      [cards.personality, cards.soul, cards.thisYear]
-        .flatMap((id) => getCardById(id).careers)
-        .flatMap((c) => c.split(/[·\/]/))
-        .map((t) => t.trim())
-        .filter((t) => t.length >= 3)
-    ),
-  ];
-  const occupation = input.occupation ?? "";
-  const careerHit = careerTokens.find((t) => allText.includes(t) && !occupation.includes(t));
-  if (careerHit) {
-    issues.push(
-      `내담자가 알려주지 않은 직업·분야 이름("${careerHit}")이 나와요. 직업 이름 대신 "혼자 집중할 수 있는 환경"처럼 일하는 환경의 성격으로 써주세요.`
-    );
-  }
-
-  // 8-2) 카드와 상관없는 일반 조언·주제 (건강, 금전, 생활 조언은 카드 자료에 있을 때만)
-  for (const [re, label] of GENERIC_ADVICE) {
-    if (re.test(allText)) {
-      issues.push(`"${label}"은 어느 리포트에나 붙는 일반적인 조언이에요. 이 카드 조합에서만 나올 수 있는 구체적인 행동이나 상황으로 바꿔주세요.`);
+  for (const [f, t] of fields) {
+    const s = splitSentences(t).find((x) => {
+      // 단어 앞부분이 일치할 때만 센다 ("기다리며" 속의 "다리"는 그림 낱말이 아니다)
+      const hits = imageryNouns.filter((n) => new RegExp(`(?<![가-힣])${esc(n)}`).test(x));
+      return hits.length >= 2 || hits.some((n) => n.length >= 3);
+    });
+    if (s) {
+      add(`"${s.slice(0, 28)}…"처럼 카드 그림을 다시 묘사했어요. 그림과 상징 설명은 카드 페이지에 있으니, 본문에서는 성향과 흐름만 써주세요.`, f);
+      break;
     }
   }
-  const cardText = [cards.personality, cards.soul, cards.thisYear]
-    .map((id) => {
-      const c = getCardById(id);
-      return [c.keywords.join(" "), c.traits.join(" "), c.advice, c.yearCardTheme.title, c.yearCardTheme.keyPoints.join(" ")].join(" ");
-    })
+
+  // 9) 알려주지 않은 직업 이름 (카드 자료의 "어울리는 분야"를 내담자 직업처럼 쓰지 않는다)
+  const careerTokens = [
+    ...new Set(
+      involved
+        .flatMap((c) => c.careers)
+        .flatMap((c) => c.split(/[·\/]/))
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 3 || JOB_NOUNS_2.includes(t))
+    ),
+  ];
+  for (const [f, t] of fields) {
+    const token = careerTokens.find((c) => new RegExp(`(?<![가-힣])${esc(c)}`).test(t) && !occupationText.includes(c));
+    if (token) {
+      add(`내담자가 알려주지 않은 직업 이름("${token}")이 있어요. 일하는 환경의 성격으로 바꿔주세요.`, f);
+      break;
+    }
+  }
+
+  // 10) 일반적인 자기계발 조언
+  for (const [re, label] of GENERIC_ADVICE) {
+    const hit = fields.find(([, t]) => re.test(t));
+    if (hit) add(`"${label}"은 어느 리포트에나 붙는 일반적인 조언이에요. 이 카드 조합에서 나오는 구체적인 행동으로 바꿔주세요.`, hit[0]);
+  }
+
+  // 11) 카드·상담과 무관한 건강·금전 조언 (금전은 "금전과 선택" 칸에서는 쓸 수 있다)
+  const cardText = involved
+    .map((c) => [c.keywords.join(" "), c.traits.join(" "), c.advice, c.yearCardTheme.title, c.yearCardTheme.keyPoints.join(" ")].join(" "))
     .join(" ");
-  const offTopic = OFF_TOPIC_WORDS.find((w) => allText.includes(w) && !cardText.includes(w) && !input.questions.join(" ").includes(w));
-  if (offTopic) {
-    issues.push(`"${offTopic}" 이야기는 이 카드들의 의미에서 나온 내용이 아니에요. 카드와 직접 관련 없는 건강·금전·생활 조언은 빼주세요.`);
+  const grounded = (w: string) => cardText.includes(w) || consultText.includes(w);
+  for (const [f, t] of fields) {
+    const w = HEALTH_WORDS.find((x) => t.includes(x) && !grounded(x));
+    if (w) {
+      add(`"${w}" 이야기는 이 카드들과 상담 내용에서 나온 것이 아니에요. 빼주세요.`, f);
+      break;
+    }
+  }
+  for (const [f, t] of fields) {
+    if (f === "combo.money") continue;
+    const w = MONEY_WORDS.find((x) => new RegExp(`(?<![가-힣])${x}`).test(t) && !grounded(x));
+    if (w) {
+      add(`"${w}" 이야기는 "금전과 선택" 칸 밖에서는 카드나 상담 내용에 근거가 있을 때만 써주세요.`, f);
+      break;
+    }
   }
 
-  // 9) 실천 사항: 서로 다르고, 카드 조언 문장을 그대로 베끼지 않는다
-  const advicePool = [cards.personality, cards.soul, cards.thisYear].map((id) => getCardById(id).advice);
-  if (new Set(report.actions).size < report.actions.length) {
-    issues.push("실천 사항에 같은 항목이 있어요. 서로 다른 세 가지 행동으로 써주세요.");
-  }
-  if (report.actions.some((a) => advicePool.some((adv) => adv.includes(a) || a.includes(adv)))) {
-    issues.push("실천 사항이 카드 조언 문장을 그대로 옮긴 것 같아요. 성격카드와 올해카드의 조합에 맞는 구체적 행동으로 다시 써주세요.");
+  // 12) 조합 해석: 세 카드를 이어 붙이지 않고 관계를 짚었는지
+  const comboText = [report.combo.highlight, report.combo.work, report.combo.money, report.combo.relationships, report.combo.inner].join(" ");
+  const mentionsNature = [P.nameKo, S.nameKo, "성격카드", "영혼카드", "타고난"].some((n) => comboText.includes(n));
+  const mentionsYear = [Y.nameKo, "올해카드"].some((n) => comboText.includes(n));
+  if (!mentionsNature || !mentionsYear) {
+    add(
+      `조합 해석(일과 성장 등 네 영역)에 ${!mentionsNature ? "타고난 카드" : "올해카드"}와의 연결이 드러나지 않아요. ` +
+        `적어도 한 영역에서 ${P.nameKo}${sameCard ? "" : `·${S.nameKo}`}의 기질이 ${Y.nameKo}의 흐름과 어떻게 만나는지 짚어주세요.`,
+      "combo.highlight"
+    );
   }
 
-  return [...new Set(issues)];
+  // 13) 반복: 요약·실천 사항이 본문 문장을 그대로 옮기지 않는다
+  const bodyCompact = fields
+    .filter(([f]) => !/^(summary|actions)\./.test(f))
+    .map(([, t]) => t)
+    .join(" ")
+    .replace(/\s/g, "");
+  const windows = (t: string) => {
+    const c = t.replace(/\s/g, "");
+    const out: string[] = [];
+    for (let i = 0; i + 12 <= c.length; i += 3) out.push(c.slice(i, i + 12));
+    return out;
+  };
+  [...report.summary.map((t, i) => [`summary.${i}`, t]), ...report.actions.map((t, i) => [`actions.${i}`, t])].forEach(([f, t]) => {
+    if (windows(t).some((w) => bodyCompact.includes(w))) add(`${FIELD_LABELS[f]}이(가) 본문 문장을 거의 그대로 옮겼어요. 새로운 표현으로 써주세요.`, f);
+  });
+  if (new Set(report.actions).size < report.actions.length) add("실천 사항에 같은 항목이 있어요. 서로 다른 세 가지로 써주세요.");
+  const advicePool = involved.map((c) => c.advice);
+  report.actions.forEach((a, i) => {
+    if (advicePool.some((adv) => adv.includes(a) || a.includes(adv))) {
+      add("실천 사항이 카드 조언 문장을 그대로 옮겼어요. 세 카드의 조합에 맞는 구체적 행동으로 써주세요.", `actions.${i}`);
+    }
+  });
+
+  const seen = new Set<string>();
+  return issues.filter((x) => {
+    const k = `${x.field ?? ""}|${x.message}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** 지적을 AI에게 보낼 문장으로 */
+export function formatIssues(issues: LiteIssue[]): string {
+  return issues.map((i) => (i.field ? `[${i.field}] ${i.message}` : `[전체] ${i.message}`)).join("\n- ");
+}
+
+// ---------------------------------------------------------------------------
+// 계산·데이터 검증 (프로그램이 맡은 부분)
+// ---------------------------------------------------------------------------
+
+/** 카드 계산, 기간, 카드 번호·이미지·이름의 일치를 다시 확인한다. 문제가 없으면 빈 배열. */
+export function verifyLiteData(input: IntakeInput, cards: AllCardsResult): string[] {
+  const problems: string[] = [];
+  const ref = new Date(input.consultDate);
+  const again = computeAllCards(input.birth, ref);
+  for (const k of ["personality", "soul", "thisYear", "anchorYear"] as const) {
+    if (again[k] !== cards[k]) problems.push(`${k} 계산이 다시 계산한 값(${again[k]})과 달라요(${cards[k]}).`);
+  }
+  for (const id of [cards.personality, cards.soul, cards.thisYear]) {
+    const c = CARD_DATA.find((x) => x.id === id);
+    if (!c) problems.push(`${id}번 카드 자료를 찾지 못했어요.`);
+    else if (c.image !== `/cards/${id}.jpg`) problems.push(`${id}번 카드의 이미지 경로(${c.image})가 번호와 맞지 않아요.`);
+  }
+  const period = personalYearPeriod(cards.anchorYear, input.birth.month, input.birth.day);
+  const [startStr, endStr] = period.split(" ~ ");
+  const toDate = (s: string) => {
+    const [y, m, d] = s.split(".").map(Number);
+    return new Date(y, m - 1, d);
+  };
+  const refDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  if (!(toDate(startStr) <= refDay && refDay <= toDate(endStr))) {
+    problems.push(`상담 기준일(${input.consultDate})이 올해카드 적용 기간(${period}) 안에 있지 않아요.`);
+  }
+  return problems;
 }
 
 // ---------------------------------------------------------------------------
 // 기본 문장 (AI를 쓰지 못할 때)
 // ---------------------------------------------------------------------------
 
-function hasBatchim(word: string): boolean {
-  const code = word.trim().slice(-1).charCodeAt(0) - 0xac00;
-  return code >= 0 && code <= 11171 && code % 28 !== 0;
-}
-const copula = (w: string) => `${w}${hasBatchim(w) ? "이에요" : "예요"}`;
-
-/** AI를 쓰지 못할 때 카드 자료만으로 채우는 라이트 리포트. AI 글만큼 매끄럽지는 않다. */
-export function buildLiteFallback(_input: IntakeInput, cards: AllCardsResult): LiteReport {
-  const personality = getCardById(cards.personality);
-  const soul = getCardById(cards.soul);
-  const year = getCardById(cards.thisYear);
-  const sameCard = cards.personality === cards.soul;
-  const points = year.yearCardTheme.keyPoints;
-  const sentence = (t: string) => (/[.!?요]$/.test(t) ? t : `${copula(t)}.`);
-
-  const strengths = [...personality.traits.slice(0, 3)].map((t) => sentence(t)).join(" ");
-  const soulLine = sameCard
-    ? ""
-    : ` 마음 깊은 곳에서는 ${soul.traits.slice(0, 2).join(", ")} 같은 면이 함께 움직여요.`;
-
+/** AI를 쓰지 못할 때 카드 자료만으로 채우는 라이트 리포트. 문장이 기계적이므로 검수 후 사용. */
+export function buildLiteFallback(input: IntakeInput, cards: AllCardsResult): LiteReport {
+  const P = getCardById(cards.personality);
+  const S = getCardById(cards.soul);
+  const Y = getCardById(cards.thisYear);
+  const same = cards.personality === cards.soul;
+  const pts = Y.yearCardTheme.keyPoints;
   return {
     summary: [
-      `타고난 기질은 ${personality.keywords.join(", ")} 쪽에 가까워요.`,
-      `올해는 ${year.yearCardTheme.title}.`,
-      `${year.advice}`,
+      `${P.keywords.slice(0, 2).join(", ")}이 드러날 때 힘을 내는 기질이에요.`,
+      `${P.traits[P.traits.length - 1]} 쪽으로 기울 수 있어요.`,
+      `올해는 ${Y.yearCardTheme.title}예요.`,
     ],
+    relation: same
+      ? `두 카드가 같아서 ${P.keywords.join(", ")}의 기질이 겉과 속에서 함께 강조돼요. 다만 실제로 드러나는 정도는 사람과 상황에 따라 달라요.`
+      : `겉으로는 ${P.keywords.join(", ")}의 모습이, 속으로는 ${S.keywords.join(", ")}을 바라는 마음이 움직여요. 두 면이 서로를 보완하기도 하고 부딪치기도 해요.`,
     core: {
-      sameCardNote: sameCard
-        ? "겉으로 보이는 모습과 마음 깊은 곳의 바람이 같은 카드로 나왔어요. 겉과 속이 비슷한 방향을 향하는 편이에요."
-        : undefined,
-      strengths: (strengths + soulLine).trim(),
-      cautions: `이 기질은 한 방향으로 치우치기 쉬운 면이 있어요. ${personality.advice}`,
-      environment: `${personality.traits[0]}을(를) 살릴 수 있도록 역할과 목표가 분명한 환경에서 힘을 내기 쉬워요.`,
-      highlight: personality.advice,
+      highlight: P.advice.split(/(?<=[.요])\s/)[0],
+      mindset: `${P.traits[0]}. ${S.traits[0]}.`,
+      strengthChain: `${P.traits[1] ?? P.traits[0]}. 이 힘이 지나치면 ${P.traits[P.traits.length - 1]} 쪽으로 기울 수 있어요.`,
+      relationships: `${S.traits[1] ?? S.traits[0]}. ${S.advice}`,
+      environment: `${P.keywords[0]}을 살릴 수 있도록 역할과 목표가 분명한 환경에서 힘을 내기 쉬워요.`,
     },
     year: {
-      energyKeywords: [...year.keywords],
-      cautionKeywords: [],
-      energyNote: points[0] ?? year.yearCardTheme.title,
-      cautionNote: points[points.length - 1] ?? year.advice,
-      theme: `올해는 ${year.yearCardTheme.title}. ${points[0] ?? ""}`.trim(),
-      opportunity: points[1] ?? year.advice,
-      choice: points[2] ?? year.advice,
-      highlight: year.advice,
+      theme: `${Y.yearCardTheme.title}. ${pts[0] ?? ""}`.trim(),
+      energyTraits: [Y.keywords[0]],
+      energyNote: pts[1] ?? Y.advice,
+      excessTraits: [`지나친 ${Y.keywords[0]}`],
+      excessNote: pts[pts.length - 1] ?? Y.advice,
     },
-    actions: points.slice(0, 3).length === 3 ? points.slice(0, 3) : [year.advice, personality.advice, soul.advice],
-    closing: "오늘 이야기가 올해를 보내는 데 참고가 되기를 바라요.",
+    combo: {
+      highlight: Y.advice.split(/(?<=[.요])\s/)[0],
+      work: pts[0] ?? Y.advice,
+      money: pts.find((p) => /돈|금전|지출|재정|투자|수익/.test(p)) ?? "금전에 대해서는 카드 자료에 특별한 언급이 없어요.",
+      relationships: pts.find((p) => /관계|사람/.test(p)) ?? S.advice,
+      inner: P.advice,
+      consultNote: hasConsult(input.consult) ? "상담에서 나눈 고민은 상담사가 직접 정리해 드릴게요." : undefined,
+    },
+    actions: [0, 1, 2].map((i) => pts[i] ?? [P.advice, S.advice, Y.advice][i]),
+    closing: "카드 자료를 바탕으로 정리한 기본 리포트예요. 올해를 보내며 참고해 주세요.",
   };
-}
-
-/** 카드 데이터 전체에서 라이트가 요구하는 키워드 수(3개)가 지켜지는지 확인하는 테스트용 보조 */
-export function allCardsHaveThreeKeywords(): boolean {
-  return CARD_DATA.every((c) => c.keywords.length === 3);
 }

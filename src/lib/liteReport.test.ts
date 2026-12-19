@@ -1,90 +1,184 @@
 import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
 import { computeAllCards } from "./numerology";
-import { findLiteIssues, normalizeLite, buildLiteFallback, allCardsHaveThreeKeywords } from "./liteReport";
+import { CARD_DATA, getCardById } from "./cardData";
 import { CARD_SYMBOL_MEANING } from "./cardSymbols";
-import { CARD_DATA } from "./cardData";
+import { personalYearPeriod } from "./prompt";
+import {
+  applyLitePatch,
+  buildLiteFallback,
+  findLiteIssues,
+  normalizeLite,
+  verifyLiteData,
+  type LiteIssue,
+} from "./liteReport";
+import { buildLiteUserPrompt } from "./litePrompt";
 import { LITE_CASES } from "./__fixtures__/liteCases";
+import type { LiteReport } from "./types";
 
-const cardsOf = (c: (typeof LITE_CASES)[number]) =>
-  computeAllCards(c.input.birth, new Date(c.refDate[0], c.refDate[1] - 1, c.refDate[2]));
+const cardsOf = (c: (typeof LITE_CASES)[number]) => computeAllCards(c.input.birth, new Date(c.input.consultDate));
+const msgs = (x: LiteIssue[]) => x.map((i) => `[${i.field ?? "-"}] ${i.message}`).join("\n");
 
-describe("라이트 샘플 사례가 검사기를 통과한다", () => {
+describe("가상 내담자 10명: 기준 샘플이 검사기를 통과한다", () => {
   for (const c of LITE_CASES) {
     it(c.key, () => {
-      expect(findLiteIssues(c.report, c.input, cardsOf(c))).toEqual([]);
+      expect(msgs(findLiteIssues(c.report, c.input, cardsOf(c)))).toBe("");
     });
   }
 });
 
-describe("검사기가 잘못된 글을 잡는다", () => {
-  const base = LITE_CASES[0];
-  const cards = cardsOf(base);
-  const mutate = (fn: (r: typeof base.report) => void) => {
-    const r = structuredClone(base.report);
-    fn(r);
-    return findLiteIssues(r, base.input, cards).join("\n");
-  };
-  it("상투어", () => expect(mutate((r) => (r.core.cautions += " 마음의 소리를 들어 보세요."))).toContain("마음의 소리"));
-  it("하루 묵혀", () => expect(mutate((r) => (r.actions[1] = "큰 결정은 하루 묵혀 보기"))).toContain("묵혀"));
-  it("날짜", () => expect(mutate((r) => (r.year.theme += " 2026년 9월 이후가 중요해요."))).toContain("날짜"));
-  it("보장", () => expect(mutate((r) => (r.year.opportunity += " 반드시 성공할 거예요."))).toContain("보장"));
-  it("같은 카드 설명이 다른 카드일 때", () => {
-    const b = LITE_CASES[2];
-    const r = structuredClone(b.report);
-    r.core.sameCardNote = "겉모습과 속마음이 같은 카드로 나왔어요. 그래서 한 방향으로 움직여요.";
-    expect(findLiteIssues(r, b.input, cardsOf(b)).join("\n")).toContain("sameCardNote");
+describe("계산·데이터 검증", () => {
+  it("모든 사례에서 계산·기간·이미지 확인 통과", () => {
+    for (const c of LITE_CASES) expect(verifyLiteData(c.input, cardsOf(c))).toEqual([]);
   });
-  it("같은 카드인데 설명 누락", () => expect(mutate((r) => (r.core.sameCardNote = undefined))).toContain("sameCardNote"));
-  it("키워드 누락", () => expect(mutate((r) => (r.year.energyKeywords = ["균형"]))).toContain("키워드"));
-  it("그림 묘사", () => expect(mutate((r) => (r.core.strengths += " 삼중관을 쓴 인물이 두 기둥 사이에서 손을 들고 있는 것처럼 보여요."))).toContain("그림"));
-  it("직업 이름", () => expect(mutate((r) => (r.core.environment = "변호사나 자문위원 같은 일처럼 기준이 분명한 환경에서 힘이 나요. 역할과 목표가 분명한 곳이 좋아요."))).toContain("직업"));
-  it("일반적인 자기계발 조언", () => {
-    expect(mutate((r) => (r.actions[0] = "큰 지출은 하루 정도 미루기"))).toContain("일반적인 조언");
-    expect(mutate((r) => (r.actions[1] = "우선순위를 정해서 하나만 하기"))).toContain("우선순위");
-    expect(mutate((r) => (r.year.choice = "마음을 돌아보는 시간을 가지며 결정을 내리면 좋겠어요. 서두를 이유는 없어요. 흐름을 보면서 정하세요."))).toContain("일반적인 조언");
+  it("기대한 카드 조합 (사례 설계 확인)", () => {
+    const got = Object.fromEntries(LITE_CASES.map((c) => [c.key.slice(0, 3), [cardsOf(c).personality, cardsOf(c).soul, cardsOf(c).thisYear]]));
+    expect(got).toEqual({
+      K01: [5, 5, 9], K02: [5, 5, 13], K03: [12, 3, 10], K04: [4, 0, 14], K05: [21, 3, 15],
+      K06: [4, 4, 15], K07: [7, 7, 16], K08: [19, 1, 14], K09: [10, 1, 11], K10: [14, 5, 10],
+    });
   });
-  it("카드와 무관한 건강·금전 조언", () => {
-    expect(mutate((r) => (r.year.opportunity += " 건강도 함께 챙기세요."))).toContain("건강");
-    expect(mutate((r) => (r.year.opportunity += " 저축을 늘려 보세요."))).toContain("저축");
+  it("생일 전이면 전년도 생일부터 기간이 시작된다 (K02, 12월 28일생, 기준일 12월 19일)", () => {
+    const k = LITE_CASES[1];
+    const c = cardsOf(k);
+    expect(c.anchorYear).toBe(2025);
+    expect(personalYearPeriod(c.anchorYear, 12, 28)).toBe("2025.12.28 ~ 2026.12.27");
   });
-  it("글자 수 초과", () => expect(mutate((r) => (r.core.strengths = "가".repeat(300)))).toContain("자예요"));
+  it("생일 당일에는 그 해부터 새 기간이 시작된다", () => {
+    const c = computeAllCards({ year: 1990, month: 12, day: 28 }, new Date(2026, 11, 28));
+    expect(c.anchorYear).toBe(2026);
+  });
+  it("22장 모두 이미지 파일이 있고 번호와 경로가 맞으며 상징 해설이 있다", () => {
+    for (const c of CARD_DATA) {
+      expect(c.image).toBe(`/cards/${c.id}.jpg`);
+      expect(existsSync(`public/cards/${c.id}.jpg`)).toBe(true);
+      expect(CARD_SYMBOL_MEANING[c.id]?.length).toBeGreaterThan(30);
+    }
+  });
+  it("계산을 조작하면 잡아낸다", () => {
+    const k = LITE_CASES[0];
+    expect(verifyLiteData(k.input, { ...cardsOf(k), thisYear: 3 }).join()).toContain("thisYear");
+  });
 });
 
-describe("normalizeLite", () => {
+describe("검사기가 잘못된 글을 잡는다", () => {
+  const base = LITE_CASES[8]; // 서지안: 수레바퀴/마법사/정의, 연애 상담
+  const cards = cardsOf(base);
+  const run = (fn: (r: LiteReport) => void, input = base.input) => {
+    const r = structuredClone(base.report);
+    fn(r);
+    return msgs(findLiteIssues(r, input, cards));
+  };
+  it("상투어", () => expect(run((r) => (r.closing += " 삶의 나침반이 되어 줄 거예요."))).toContain("나침반"));
+  it("가벼운 구어", () => expect(run((r) => (r.actions[1] = "결정이 어려우면 하루 묵혀 두기"))).toContain("묵혀"));
+  it("날짜", () => expect(run((r) => (r.year.theme += " 2027년 3월이 중요해요."))).toContain("날짜"));
+  it("결과 보장·관계 결과 확정", () => {
+    expect(run((r) => (r.combo.work += " 반드시 성공할 거예요."))).toContain("보장");
+    expect(run((r) => (r.combo.relationships = r.combo.relationships.replace("맞아요.", "맞아요. 연애는 곧 이루어질 거예요."))))
+      .toContain("확정");
+  });
+  it("나쁜 사건 예고", () => expect(run((r) => (r.combo.inner += " 큰 사고가 생길 거예요."))).toContain("예고"));
+  it("카드 키워드 자체를 과도한 성향으로", () => expect(run((r) => (r.year.excessTraits = ["판단"]))).toContain("카드 키워드"));
+  it("그림 재묘사", () => expect(run((r) => (r.core.mindset += " 두 기둥 사이에서 저울을 든 모습처럼요."))).toContain("그림"));
+  it("알려주지 않은 직업", () => expect(run((r) => (r.core.environment = "회계 감사나 컨설턴트처럼 기준이 분명한 일에서 힘이 나요. 역할이 분명한 곳이 좋아요."))).toContain("직업"));
+  it("일반적인 자기계발 조언", () => {
+    expect(run((r) => (r.actions[0] = "큰 지출은 하루 정도 미루기"))).toContain("일반적인 조언");
+    expect(run((r) => (r.actions[1] = "할 일의 우선순위를 정해서 하나만 하기"))).toContain("우선순위");
+  });
+  it("카드·상담과 무관한 건강 조언", () => expect(run((r) => (r.combo.inner += " 수면 시간도 챙기세요."))).toContain("수면"));
+  it("금전 이야기는 금전 칸 밖에서 근거 없이 쓰지 않는다", () =>
+    expect(run((r) => (r.combo.relationships += " 저축도 늘려 보세요."))).toContain("저축"));
+  it("상담 정보가 없는데 상담 내용을 지어냄", () => {
+    const k = LITE_CASES[0];
+    const r = structuredClone(k.report);
+    r.closing = "상담에서 나눈 이야기처럼, " + r.closing;
+    expect(msgs(findLiteIssues(r, k.input, cardsOf(k)))).toContain("상담 정보가 입력되지 않았는데");
+  });
+  it("상담 정보가 있는데 consultNote 누락", () => expect(run((r) => (r.combo.consultNote = undefined))).toContain("consultNote"));
+  it("두 카드가 같을 때 완전히 일치한다고 단정", () => {
+    const k = LITE_CASES[0];
+    const r = structuredClone(k.report);
+    r.relation = "두 카드가 같으니 겉과 속이 완전히 같아요. " + r.relation.slice(0, 120);
+    expect(msgs(findLiteIssues(r, k.input, cardsOf(k)))).toContain("단정");
+  });
+  it("조합 해석에 올해카드 연결이 없음", () =>
+    expect(run((r) => {
+      r.combo.highlight = "흐름에 맡기던 선택을 분명히 하는 해예요.";
+      r.combo.work = r.combo.work.replace("정의의 흐름", "이 해의 흐름");
+      r.combo.relationships = r.combo.relationships.replace("정의의 흐름", "이 해의 흐름");
+    })).toContain("연결"));
+  it("실천 사항이 본문을 그대로 옮김", () =>
+    expect(run((r) => (r.actions[2] = "계약이나 서류가 걸린 일은 꼼꼼하게 확인하는 습관 들이기"))).toContain("옮겼"));
+  it("이름 반복", () => expect(run((r) => (r.closing = `서지안님, ${r.closing} 서지안님의 장점이고 서지안님답게.`))).toContain("이름"));
+  it("글자 수 초과·미달은 해당 항목에 표시된다", () => {
+    const out = findLiteIssues({ ...structuredClone(base.report), relation: "짧아요." }, base.input, cards);
+    expect(out.find((i) => i.field === "relation")?.message).toContain("자예요");
+  });
+});
+
+describe("부분 수정 병합", () => {
+  const base = LITE_CASES[0].report;
+  it("고친 항목만 바꾼다", () => {
+    const next = applyLitePatch(base, { fields: { "core.mindset": "새 문장이에요.", "actions.1": "새 실천 하기", "year.excessTraits": ["새 이름"] } })!;
+    expect(next.core.mindset).toBe("새 문장이에요.");
+    expect(next.actions[1]).toBe("새 실천 하기");
+    expect(next.year.excessTraits).toEqual(["새 이름"]);
+    expect(next.core.strengthChain).toBe(base.core.strengthChain);
+    expect(next.actions[0]).toBe(base.actions[0]);
+  });
+  it("전체를 다시 보내면 전체를 받는다", () => {
+    expect(applyLitePatch(base, LITE_CASES[1].report)).toEqual(normalizeLite(LITE_CASES[1].report));
+  });
+  it("알 수 없는 항목만 오면 null", () => expect(applyLitePatch(base, { fields: { foo: "x" } })).toBeNull());
+});
+
+describe("정규화·기본 문장·프롬프트", () => {
   it("필수 항목이 없으면 null", () => {
     expect(normalizeLite({})).toBeNull();
     const r = structuredClone(LITE_CASES[0].report) as unknown as Record<string, unknown>;
     expect(normalizeLite(r)).not.toBeNull();
-    delete r.closing;
+    delete r.relation;
     expect(normalizeLite(r)).toBeNull();
   });
-});
-
-describe("기본 문장", () => {
-  it("카드 22장 모두 키워드 3개", () => expect(allCardsHaveThreeKeywords()).toBe(true));
-  it("모든 생일 유형에서 형식을 만족하는 구조를 돌려준다", () => {
-    for (const c of LITE_CASES) {
-      const f = buildLiteFallback(c.input, cardsOf(c));
-      expect(f.summary).toHaveLength(3);
-      expect(f.actions).toHaveLength(3);
-    }
+  it("기본 문장은 모든 사례에서 구조를 만족한다", () => {
+    for (const c of LITE_CASES) expect(normalizeLite(buildLiteFallback(c.input, cardsOf(c)))).not.toBeNull();
+  });
+  it("상담 정보가 있으면 프롬프트에 들어가고, 상담사의 한마디는 AI에게 보내지 않는다", () => {
+    const k = LITE_CASES[2];
+    const p = buildLiteUserPrompt(k.input, cardsOf(k));
+    expect(p).toContain(k.input.consult!.concern!);
+    expect(p).not.toContain(k.input.consult!.counselorNote!);
+    expect(buildLiteUserPrompt(LITE_CASES[0].input, cardsOf(LITE_CASES[0]))).toContain("[실제 상담 정보] 없음");
+  });
+  it("카드 그림은 프롬프트에 주지 않는다", () => {
+    const k = LITE_CASES[6];
+    expect(buildLiteUserPrompt(k.input, cardsOf(k))).not.toContain(getCardById(16).imagery);
   });
 });
 
 describe("카드 조합별 차별성", () => {
-  it("성격카드가 같아도 올해카드가 다르면 실천 사항·올해 메시지가 겹치지 않는다", () => {
-    const [b, d] = LITE_CASES; // 둘 다 성격=영혼=5, 올해카드만 다름
-    expect(cardsOf(b).personality).toBe(cardsOf(d).personality);
-    expect(cardsOf(b).thisYear).not.toBe(cardsOf(d).thisYear);
-    const sets = (c: typeof b) => new Set([...c.report.actions, c.report.year.theme, c.report.year.highlight, c.report.summary[1]]);
-    const overlap = [...sets(b)].filter((x) => sets(d).has(x));
-    expect(overlap).toEqual([]);
+  const texts = (c: (typeof LITE_CASES)[number]) => [
+    ...c.report.summary, c.report.relation, ...Object.values(c.report.core), c.report.year.theme, c.report.year.energyNote,
+    c.report.year.excessNote, c.report.combo.highlight, c.report.combo.work, c.report.combo.money, c.report.combo.relationships,
+    c.report.combo.inner, ...c.report.actions, c.report.closing,
+  ];
+  it("서로 다른 사례끼리 같은 문장이 없다", () => {
+    const seen = new Map<string, string>();
+    const dup: string[] = [];
+    for (const c of LITE_CASES) for (const t of texts(c)) for (const s of t.split(/(?<=[.?!])\s+/)) {
+      const prev = seen.get(s);
+      if (prev && prev !== c.key) dup.push(`${s} (${prev}, ${c.key})`);
+      seen.set(s, c.key);
+    }
+    expect(dup).toEqual([]);
+  });
+  it("성격카드가 같고 올해카드가 다른 두 사례의 올해 해석·실천이 겹치지 않는다 (K01·K02)", () => {
+    const [a, b] = [LITE_CASES[0], LITE_CASES[1]];
+    const pick = (c: typeof a) => [c.report.year.theme, c.report.combo.highlight, c.report.summary[2], ...c.report.actions];
+    expect(pick(a).filter((x) => pick(b).includes(x))).toEqual([]);
   });
   it("모든 사례의 실천 사항이 서로 다르다", () => {
     const all = LITE_CASES.flatMap((c) => c.report.actions);
     expect(new Set(all).size).toBe(all.length);
-  });
-  it("카드 22장 모두 그림 상징 해설이 있다", () => {
-    for (const c of CARD_DATA) expect(CARD_SYMBOL_MEANING[c.id]?.length).toBeGreaterThan(30);
   });
 });

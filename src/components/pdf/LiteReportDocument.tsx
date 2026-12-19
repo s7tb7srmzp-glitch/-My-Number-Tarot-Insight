@@ -1,14 +1,13 @@
 import { Document, Page, View, Text, Image, StyleSheet } from "@react-pdf/renderer";
 import { getCardById } from "@/lib/cardData";
+import { CARD_SYMBOL_MEANING } from "@/lib/cardSymbols";
 import { COUNSELOR_INFO, DISCLAIMER, LITE_NEXT_STEP } from "@/lib/brand";
 import { personalYearPeriod } from "@/lib/prompt";
 import { withBasePath } from "@/lib/basePath";
-import { CARD_SYMBOL_MEANING } from "@/lib/cardSymbols";
-import { ROLE_PERSONALITY, ROLE_SOUL } from "@/lib/liteReport";
+import { LITE_COVER_NOTE, LITE_THANKS, ROLE_PERSONALITY, ROLE_SOUL } from "@/lib/liteReport";
 import type { AllCardsResult } from "@/lib/numerology";
 import type { IntakeInput, LiteReport } from "@/lib/types";
 import {
-  CoverPage,
   RippleOrnament,
   ensureFontsRegistered,
   ROSE,
@@ -18,48 +17,53 @@ import {
   INK,
   INK_SOFT,
   INK_DEEP,
+  META_GRAY,
 } from "./ReportDocument";
 
+/**
+ * 라이트 리포트(후기 보너스) PDF — 8쪽.
+ * 1 표지 / 2 한눈에 보는 나의 이야기 / 3 두 가지 카드 / 4 기질과 행동 패턴 / 5 올해의 카드 /
+ * 6~7 기질과 올해의 카드가 만날 때(네 영역) / 8 실천 가이드.
+ * 모바일에서 읽을 수 있도록 본문은 15.5pt, 보조 글은 13pt 이상을 지킨다(일반 문서 본문 10~11pt보다 크다).
+ * 각 필드의 최대 글자 수(LITE_LIMITS)로 채워도 8쪽을 넘지 않도록 맞췄다(전수 렌더링으로 확인).
+ * 카드 번호·이름·이미지·키워드·그림 설명·상징 해설·기간·역할 설명은 모두 프로그램이 넣는다.
+ */
+
 const PINK_BG = "#F7ECEA";
+const BODY = 15.5;
+const SMALL = 13;
 
 const s = StyleSheet.create({
   page: {
     backgroundColor: SAND_BG,
     fontFamily: "NotoSerifKR",
     color: INK,
-    paddingTop: 40,
+    paddingTop: 34,
     paddingHorizontal: 42,
-    paddingBottom: 64,
-    fontSize: 16,
+    paddingBottom: 54,
+    fontSize: BODY,
     lineHeight: 1.7,
   },
-  head: { fontSize: 12, letterSpacing: 2, color: ROSE, marginBottom: 6 },
-  h1: { fontSize: 23, fontWeight: "bold", color: INK, marginBottom: 6, lineHeight: 1.35 },
-  line: { borderBottomWidth: 1, borderBottomColor: SAND_LINE, marginTop: 8, marginBottom: 16 },
-  sub: { fontSize: 13, color: INK_SOFT, marginBottom: 14, lineHeight: 1.6 },
-  /** 소제목 */
-  label: { fontSize: 14, fontWeight: "bold", color: ROSE_DARK, marginBottom: 4, marginTop: 14 },
-  body: { fontSize: 17, color: INK, lineHeight: 1.8 },
-  /** 페이지의 핵심 문장 */
+  head: { fontSize: 11.5, letterSpacing: 2, color: ROSE, marginBottom: 5 },
+  h1: { fontSize: 22, fontWeight: "bold", color: INK_DEEP, lineHeight: 1.35 },
+  sub: { fontSize: SMALL, color: INK_SOFT, marginTop: 4, lineHeight: 1.55 },
+  rule: { borderBottomWidth: 1, borderBottomColor: SAND_LINE, marginTop: 10, marginBottom: 14 },
+  label: { fontSize: 14.5, fontWeight: "bold", color: ROSE_DARK, marginTop: 10, marginBottom: 2 },
+  body: { fontSize: BODY, color: INK, lineHeight: 1.65 },
   highlight: {
     backgroundColor: PINK_BG,
     borderLeftWidth: 3,
     borderLeftColor: ROSE,
-    paddingVertical: 11,
+    paddingVertical: 10,
     paddingHorizontal: 14,
-    marginTop: 4,
-    marginBottom: 6,
+    marginBottom: 4,
   },
-  highlightText: { fontSize: 18, fontWeight: "bold", color: INK_DEEP, lineHeight: 1.6 },
-  callout: {
-    borderWidth: 1,
-    borderColor: SAND_LINE,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    marginTop: 12,
-    backgroundColor: "#FFFFFF",
-  },
-  calloutLabel: { fontSize: 12, color: ROSE_DARK, marginBottom: 2 },
+  highlightText: { fontSize: 17.5, fontWeight: "bold", color: INK_DEEP, lineHeight: 1.55 },
+  box: { borderWidth: 1, borderColor: SAND_LINE, backgroundColor: "#FFFFFF", paddingVertical: 10, paddingHorizontal: 12 },
+  boxLabel: { fontSize: 12.5, fontWeight: "bold", color: ROSE_DARK, marginBottom: 3 },
+  small: { fontSize: SMALL, color: INK, lineHeight: 1.55 },
+  smallSoft: { fontSize: SMALL, color: INK_SOFT, lineHeight: 1.55 },
+  smallRose: { fontSize: SMALL, color: ROSE_DARK, lineHeight: 1.55 },
   summaryBox: {
     borderWidth: 1,
     borderColor: SAND_LINE,
@@ -68,71 +72,42 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 14,
   },
-  summaryTag: { fontSize: 12.5, fontWeight: "bold", color: ROSE_DARK, marginBottom: 4 },
-  summaryText: { fontSize: 17, color: INK_DEEP, lineHeight: 1.65 },
-  cardRow: { flexDirection: "row", gap: 22, justifyContent: "center", marginTop: 6 },
-  cardCol: { width: "20%", alignItems: "center" },
-  cardRole: { fontSize: 13, color: ROSE_DARK, marginBottom: 4 },
+  summaryTag: { fontSize: 13, fontWeight: "bold", color: ROSE_DARK, marginBottom: 5 },
+  summaryText: { fontSize: 17.5, color: INK_DEEP, lineHeight: 1.65 },
   cardImg: { width: "100%", aspectRatio: 0.62, borderRadius: 4 },
-  cardName: { fontSize: 14, marginTop: 5, textAlign: "center", fontWeight: "bold" },
-  roleText: { fontSize: 12, color: INK_SOFT, lineHeight: 1.5, marginTop: 4, textAlign: "center" },
-  imageryBox: {
-    borderWidth: 1,
-    borderColor: SAND_LINE,
-    backgroundColor: "#FFFFFF",
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    marginTop: 14,
-  },
-  imageryText: { fontSize: 12.5, color: INK, lineHeight: 1.5 },
-  kwRow: { flexDirection: "row", gap: 12, marginTop: 6 },
-  kwBox: { flex: 1, borderWidth: 1, borderColor: SAND_LINE, backgroundColor: "#FFFFFF", padding: 11 },
-  kwBoxCaution: { flex: 1, borderWidth: 1, borderColor: "#E6C9C4", backgroundColor: PINK_BG, padding: 11 },
-  kwTitle: { fontSize: 12.5, fontWeight: "bold", color: ROSE_DARK, marginBottom: 3 },
-  kwWords: { fontSize: 16, fontWeight: "bold", color: INK_DEEP, marginBottom: 3 },
-  kwNote: { fontSize: 13.5, color: INK, lineHeight: 1.6 },
-  periodLine: { fontSize: 13, color: INK_SOFT, textAlign: "center", marginTop: 6, marginBottom: 10, lineHeight: 1.5 },
-  action: { flexDirection: "row", marginBottom: 10 },
-  checkBox: {
-    width: 15,
-    height: 15,
-    borderWidth: 1.2,
-    borderColor: ROSE,
-    marginTop: 5,
-    marginRight: 10,
-  },
-  actionText: { flex: 1, fontSize: 16, lineHeight: 1.65 },
-  counselor: {
-    borderWidth: 1,
-    borderColor: SAND_LINE,
-    backgroundColor: "#FFFFFF",
-    padding: 12,
-    marginTop: 16,
-  },
-  small: { fontSize: 12, color: INK_SOFT, lineHeight: 1.6 },
+  cardName: { fontSize: 14.5, fontWeight: "bold", color: INK_DEEP, textAlign: "center", marginTop: 5 },
+  roleLabel: { fontSize: 13, color: ROSE_DARK, textAlign: "center", marginBottom: 4, letterSpacing: 1 },
+  kwRow: { flexDirection: "row", gap: 10, marginTop: 12 },
+  kwWords: { fontSize: 15, fontWeight: "bold", color: INK_DEEP, marginBottom: 3 },
+  action: { flexDirection: "row", marginBottom: 9 },
+  checkBox: { width: 14, height: 14, borderWidth: 1.2, borderColor: ROSE, marginTop: 6, marginRight: 10 },
+  actionText: { flex: 1, fontSize: BODY, lineHeight: 1.65 },
   footer: {
     position: "absolute",
-    bottom: 26,
+    bottom: 24,
     left: 42,
     right: 42,
     fontSize: 11,
     color: INK_SOFT,
     textAlign: "center",
   },
+  // 표지
+  cover: { backgroundColor: SAND_BG, fontFamily: "NanumGothic", padding: 56, flexDirection: "column" },
+  coverHead: { fontSize: 13, letterSpacing: 3, color: ROSE_DARK, textAlign: "center" },
+  coverTitle: { fontFamily: "NanumMyeongjo", fontWeight: "bold", color: INK_DEEP, textAlign: "center", marginTop: 14 },
+  coverSubtitle: { fontFamily: "NanumMyeongjo", fontSize: 18, color: ROSE_DARK, textAlign: "center", marginTop: 12 },
+  coverInfo: { fontSize: 14, color: META_GRAY, textAlign: "center", marginTop: 4, letterSpacing: 0.5 },
+  coverNote: { fontSize: 12, color: INK_SOFT, textAlign: "center", lineHeight: 1.6 },
 });
 
-type Props = {
-  input: IntakeInput;
-  cards: AllCardsResult;
-  lite: LiteReport;
-};
+type Props = { input: IntakeInput; cards: AllCardsResult; lite: LiteReport };
 
 function PageNo() {
   return (
     <Text
       style={s.footer}
       fixed
-      render={({ pageNumber, totalPages }) => `윤슬의 수비학 타로 상담 리포트  ·  ${pageNumber} / ${totalPages}`}
+      render={({ pageNumber, totalPages }) => `윤슬의 기질 연구소 · 수비학 타로 리포트   ${pageNumber} / ${totalPages}`}
     />
   );
 }
@@ -140,20 +115,18 @@ function PageNo() {
 function PageHead({ title, sub }: { title: string; sub?: string }) {
   return (
     <View>
-      <Text style={s.head}>윤슬의 수비학 타로 상담 리포트</Text>
+      <Text style={s.head}>윤슬의 기질 연구소</Text>
       <Text style={s.h1}>{title}</Text>
       {sub ? <Text style={s.sub}>{sub}</Text> : null}
-      <View style={s.line} />
+      <View style={s.rule} />
     </View>
   );
 }
 
 function Part({ label, text }: { label: string; text: string }) {
   return (
-    <View>
-      <Text style={s.label} minPresenceAhead={80}>
-        {label}
-      </Text>
+    <View wrap={false}>
+      <Text style={s.label}>{label}</Text>
       <Text style={s.body}>{text}</Text>
     </View>
   );
@@ -161,33 +134,73 @@ function Part({ label, text }: { label: string; text: string }) {
 
 function Highlight({ text }: { text: string }) {
   return (
-    <View style={s.highlight}>
+    <View style={s.highlight} wrap={false}>
       <Text style={s.highlightText}>{text}</Text>
     </View>
   );
 }
 
+function CardImage({ id }: { id: number }) {
+  // eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf/renderer Image, not an HTML img
+  return <Image src={withBasePath(getCardById(id).image)} style={s.cardImg} />;
+}
+
+/** 카드 그림 설명(강의자료 기반 imagery) + 상징 해설(cardSymbols) */
+function SymbolText({ id }: { id: number }) {
+  const c = getCardById(id);
+  return (
+    <View>
+      <Text style={s.small}>{c.imagery}</Text>
+      <Text style={[s.smallRose, { marginTop: 3 }]}>{CARD_SYMBOL_MEANING[id]}</Text>
+    </View>
+  );
+}
+
+const fmtDate = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return y && m && d ? `${y}.${m}.${d}` : iso;
+};
+
 export default function LiteReportDocument({ input, cards, lite }: Props) {
   ensureFontsRegistered();
-  const nameLabel = input.name?.trim() ? `${input.name.trim()}님` : "내담자님";
-  const p = getCardById(cards.personality);
-  const so = getCardById(cards.soul);
-  const y = getCardById(cards.thisYear);
+  const name = input.name?.trim() || "내담자";
+  const nameLabel = `${name}님`;
+  const P = getCardById(cards.personality);
+  const S = getCardById(cards.soul);
+  const Y = getCardById(cards.thisYear);
   const same = cards.personality === cards.soul;
-  // 카드 설명이 긴 조합이면 카드 그림을 조금 줄여 한 쪽에 맞춘다.
-  const descLen = [p, so].filter((c, i, a) => a.indexOf(c) === i).reduce((n, c) => n + c.imagery.length + (CARD_SYMBOL_MEANING[c.id]?.length ?? 0), 0);
-  const cardW = descLen > 330 ? "12%" : "20%";
   const period = personalYearPeriod(cards.anchorYear, input.birth.month, input.birth.day);
-  const birthdayLabel = `${input.birth.month}월 ${input.birth.day}일`;
+  const birth = `${input.birth.year}.${input.birth.month}.${input.birth.day}`;
+  const titleSize = name.length <= 4 ? 34 : name.length <= 7 ? 29 : 24;
+  const counselorNote = input.consult?.counselorNote?.trim();
 
   return (
-    <Document title={`${nameLabel} · 윤슬의 수비학 타로 상담 리포트`}>
-      <CoverPage nameLabel={nameLabel} consultDate={input.consultDate} lite />
+    <Document title={`${nameLabel} · 윤슬의 기질 연구소 수비학 타로 리포트`}>
+      {/* 1쪽: 표지 */}
+      <Page size="A4" style={s.cover}>
+        <Text style={s.coverHead}>윤 슬 의 기 질 연 구 소</Text>
+        <View style={{ flex: 1.2 }} />
+        <View style={{ alignItems: "center" }}>
+          <RippleOrnament />
+          <Text style={[s.coverTitle, { fontSize: titleSize }]}>{nameLabel}의{"\n"}수비학 타로 리포트</Text>
+          <Text style={s.coverSubtitle}>나의 타고난 기질과 올해의 방향</Text>
+        </View>
+        <View style={{ flex: 0.8 }} />
+        <View style={{ alignItems: "center" }}>
+          <Text style={s.coverInfo}>생년월일 {birth}</Text>
+          <Text style={s.coverInfo}>리포트 작성일 {fmtDate(input.consultDate)}</Text>
+        </View>
+        <View style={{ flex: 0.7 }} />
+        <View style={{ alignItems: "center", paddingHorizontal: 20 }}>
+          <Text style={s.coverNote}>{LITE_COVER_NOTE}</Text>
+          <Text style={[s.coverNote, { marginTop: 10, color: ROSE_DARK }]}>윤슬의 기질 연구소</Text>
+        </View>
+      </Page>
 
-      {/* 2쪽: 3줄 요약 */}
+      {/* 2쪽: 한눈에 보는 나의 이야기 */}
       <Page size="A4" style={s.page}>
-        <PageHead title={`먼저, 세 줄로 보는 ${nameLabel}의 이야기`} />
-        {(["타고난 기질", "올해의 핵심", "지금 먼저 할 것"] as const).map((tag, i) => (
+        <PageHead title="한눈에 보는 나의 이야기" />
+        {(["나의 타고난 힘", "나도 모르게 반복하기 쉬운 행동 패턴", "올해의 핵심 메시지"] as const).map((tag, i) => (
           <View key={tag} style={s.summaryBox} wrap={false}>
             <Text style={s.summaryTag}>
               {i + 1}. {tag}
@@ -195,149 +208,183 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
             <Text style={s.summaryText}>{lite.summary[i]}</Text>
           </View>
         ))}
-        <Text style={[s.small, { marginTop: 6 }]}>자세한 내용은 다음 쪽부터 카드와 함께 이어져요.</Text>
+        <Text style={[s.smallSoft, { marginTop: 4 }]}>
+          카드가 보여주는 것은 경향이에요. 내 경험과 비교해서 맞는 부분과 다른 부분을 가려 읽어 주세요. 다음 쪽부터
+          카드와 함께 하나씩 풀어 드릴게요.
+        </Text>
         <PageNo />
       </Page>
 
-      {/* 3쪽: 타고난 나의 카드 (그림 묘사는 이 쪽에만) */}
+      {/* 3쪽: 나를 구성하는 두 가지 카드 */}
+      <Page size="A4" style={s.page}>
+        <PageHead title="나를 구성하는 두 가지 카드" sub={`생년월일 ${birth}의 숫자로 계산한 카드예요.`} />
+        {same ? (
+          <View>
+            <View style={{ flexDirection: "row", justifyContent: "center", gap: 18 }}>
+              {(["성격카드", "영혼카드"] as const).map((role) => (
+                <View key={role} style={{ width: "22%" }}>
+                  <Text style={s.roleLabel}>{role}</Text>
+                  <CardImage id={P.id} />
+                </View>
+              ))}
+            </View>
+            <Text style={s.cardName}>
+              {P.id}. {P.nameKo}
+            </Text>
+            <View style={[s.box, { marginTop: 10 }]} wrap={false}>
+              <Text style={s.smallSoft}>성격카드 · {ROLE_PERSONALITY}</Text>
+              <Text style={s.smallSoft}>영혼카드 · {ROLE_SOUL}</Text>
+              <Text style={[s.boxLabel, { marginTop: 7 }]}>
+                {P.nameKo} · {P.keywords.join(" · ")}
+              </Text>
+              <SymbolText id={P.id} />
+            </View>
+          </View>
+        ) : (
+          <View style={{ flexDirection: "row", gap: 14 }}>
+            {(
+              [
+                ["성격카드", P, ROLE_PERSONALITY],
+                ["영혼카드", S, ROLE_SOUL],
+              ] as const
+            ).map(([role, c, roleText]) => (
+              <View key={role} style={{ flex: 1 }}>
+                <Text style={s.roleLabel}>{role}</Text>
+                <View style={{ alignItems: "center" }}>
+                  <View style={{ width: "30%" }}>
+                    <CardImage id={c.id} />
+                  </View>
+                </View>
+                <Text style={s.cardName}>
+                  {c.id}. {c.nameKo}
+                </Text>
+                <Text style={[s.smallSoft, { textAlign: "center", marginTop: 2 }]}>{roleText}</Text>
+                <View style={[s.box, { marginTop: 8, paddingHorizontal: 10 }]}>
+                  <Text style={s.boxLabel}>{c.keywords.join(" · ")}</Text>
+                  <SymbolText id={c.id} />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+        <View wrap={false}>
+          <Text style={s.label}>{same ? "두 카드가 같을 때" : "두 카드의 관계"}</Text>
+          <Text style={s.body}>{lite.relation}</Text>
+        </View>
+        <PageNo />
+      </Page>
+
+      {/* 4쪽: 타고난 기질과 행동 패턴 */}
+      <Page size="A4" style={s.page}>
+        <PageHead title="타고난 기질과 행동 패턴" />
+        <Highlight text={lite.core.highlight} />
+        <Part label="사고방식과 움직이게 하는 동기" text={lite.core.mindset} />
+        <Part label="강점이 지나칠 때" text={lite.core.strengthChain} />
+        <Part label="관계와 갈등에서" text={lite.core.relationships} />
+        <Part label="힘이 나는 환경" text={lite.core.environment} />
+        <PageNo />
+      </Page>
+
+      {/* 5쪽: 올해의 카드 */}
       <Page size="A4" style={s.page}>
         <PageHead
-          title="타고난 나의 카드"
-          sub={`생년월일 ${input.birth.year}.${input.birth.month}.${input.birth.day}  ·  상담 기준일 ${input.consultDate}`}
+          title="올해의 카드"
+          sub={`올해카드는 1월~12월이 아니라 생일(${input.birth.month}월 ${input.birth.day}일)을 기준으로 바뀌어요. 생일부터 다음 생일 전날까지가 한 해예요.`}
         />
-        <View style={s.cardRow}>
-          <View style={[s.cardCol, { width: cardW }]}>
-            <Text style={s.cardRole}>성격카드</Text>
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf/renderer Image, not an HTML img */}
-            <Image src={withBasePath(p.image)} style={s.cardImg} />
-            <Text style={s.cardName}>
-              {p.id}. {p.nameKo}
+        <View style={{ flexDirection: "row", gap: 16 }}>
+          <View style={{ width: "26%" }}>
+            <Text style={s.roleLabel}>올해카드</Text>
+            <CardImage id={Y.id} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.h1, { fontSize: 20 }]}>
+              {Y.id}. {Y.nameKo}
             </Text>
+            <Text style={[s.smallRose, { marginTop: 2 }]}>적용 기간 {period}</Text>
+            <Text style={[s.smallSoft, { marginTop: 1 }]}>{Y.yearCardTheme.title}</Text>
+            <Text style={[s.smallSoft, { marginTop: 1 }]}>키워드 {Y.keywords.join(" · ")}</Text>
+            <Text style={[s.label, { marginTop: 10 }]}>올해의 핵심 테마</Text>
+            <Text style={[s.body, { fontSize: 14.5 }]}>{lite.year.theme}</Text>
           </View>
-          <View style={[s.cardCol, { width: cardW }]}>
-            <Text style={s.cardRole}>영혼카드</Text>
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf/renderer Image, not an HTML img */}
-            <Image src={withBasePath(so.image)} style={s.cardImg} />
-            <Text style={s.cardName}>
-              {so.id}. {so.nameKo}
-            </Text>
-          </View>
-        </View>
-        <View style={{ flexDirection: "row", gap: 22, justifyContent: "center" }}>
-          <View style={{ width: descLen > 330 ? "46%" : "44%" }}>
-            <Text style={s.roleText}>{ROLE_PERSONALITY}</Text>
-          </View>
-          <View style={{ width: descLen > 330 ? "46%" : "44%" }}>
-            <Text style={s.roleText}>{ROLE_SOUL}</Text>
-          </View>
-        </View>
-        <View style={s.imageryBox} wrap={false}>
-          {(same ? [p] : [p, so]).map((c, i) => (
-            <View key={c.id} style={i > 0 ? { marginTop: 8 } : undefined}>
-              <Text style={s.calloutLabel}>
-                {`${same ? "" : (i === 0 ? "성격카드 " : "영혼카드 ")}${c.nameKo}  ·  ${c.keywords.join(" · ")}`}
-              </Text>
-              <Text style={s.imageryText}>{c.imagery}</Text>
-              <Text style={[s.imageryText, { color: ROSE_DARK, marginTop: 2 }]}>{CARD_SYMBOL_MEANING[c.id]}</Text>
-            </View>
-          ))}
-        </View>
-        <PageNo />
-      </Page>
-
-      {/* 4쪽: 성격 분석 */}
-      <Page size="A4" style={s.page}>
-        <PageHead title="타고난 나 · 성격과 영혼" />
-        <Highlight text={lite.core.highlight} />
-        {lite.core.sameCardNote ? (
-          <View style={s.callout} wrap={false}>
-            <Text style={s.calloutLabel}>성격카드와 영혼카드가 같은 카드예요</Text>
-            <Text style={s.body}>{lite.core.sameCardNote}</Text>
-          </View>
-        ) : null}
-        <Part label="타고난 강점" text={lite.core.strengths} />
-        <Part label="주의해야 할 성향" text={lite.core.cautions} />
-        <Part label="강점을 발휘하기 좋은 환경" text={lite.core.environment} />
-        <PageNo />
-      </Page>
-
-      {/* 5쪽: 올해카드 */}
-      <Page size="A4" style={s.page}>
-        <PageHead title="올해의 카드" />
-        <Text style={s.sub}>
-          올해카드는 1월~12월이 아니라 {nameLabel}의 생일({birthdayLabel})을 기준으로 바뀌어요. 생일부터 다음 생일
-          전날까지가 한 해예요.
-        </Text>
-        <View style={{ alignItems: "center" }}>
-          <View style={{ width: "17%", alignItems: "center" }}>
-            <Text style={s.cardRole}>올해카드</Text>
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- @react-pdf/renderer Image, not an HTML img */}
-            <Image src={withBasePath(y.image)} style={s.cardImg} />
-            <Text style={s.cardName}>
-              {y.id}. {y.nameKo}
-            </Text>
-          </View>
-          <Text style={s.periodLine}>
-            {period}
-            {"\n"}
-            {y.yearCardTheme.title}
-          </Text>
         </View>
         <View style={s.kwRow} wrap={false}>
-          <View style={s.kwBox}>
-            <Text style={s.kwTitle}>활용할 에너지</Text>
-            <Text style={s.kwWords}>{lite.year.energyKeywords.join(" · ")}</Text>
-            <Text style={s.kwNote}>{lite.year.energyNote}</Text>
+          <View style={[s.box, { flex: 1 }]}>
+            <Text style={s.boxLabel}>활용할 에너지</Text>
+            <Text style={s.kwWords}>{lite.year.energyTraits.join(" · ")}</Text>
+            <Text style={s.small}>{lite.year.energyNote}</Text>
           </View>
-          <View style={s.kwBoxCaution}>
-            <Text style={s.kwTitle}>주의할 부분</Text>
-            <Text style={s.kwWords}>{lite.year.cautionKeywords.join(" · ")}</Text>
-            <Text style={s.kwNote}>{lite.year.cautionNote}</Text>
+          <View style={[s.box, { flex: 1, backgroundColor: PINK_BG, borderColor: "#E6C9C4" }]}>
+            <Text style={s.boxLabel}>주의할 과도한 성향</Text>
+            <Text style={s.kwWords}>{lite.year.excessTraits.join(" · ")}</Text>
+            <Text style={s.small}>{lite.year.excessNote}</Text>
           </View>
         </View>
-        <View style={s.imageryBox} wrap={false}>
-          <Text style={s.calloutLabel}>카드 그림</Text>
-          <Text style={s.imageryText}>{y.imagery}</Text>
-          <Text style={[s.imageryText, { color: ROSE_DARK, marginTop: 2 }]}>{CARD_SYMBOL_MEANING[y.id]}</Text>
+        <View style={[s.box, { marginTop: 10 }]} wrap={false}>
+          <Text style={s.boxLabel}>카드 그림과 상징</Text>
+          <SymbolText id={Y.id} />
         </View>
         <PageNo />
       </Page>
 
-      {/* 6쪽: 올해의 메시지 */}
+      {/* 6쪽: 기질과 올해의 카드가 만날 때 (1) */}
       <Page size="A4" style={s.page}>
-        <PageHead title="올해의 메시지" />
-        <Highlight text={lite.year.highlight} />
-        <Part label="올해의 핵심 주제" text={lite.year.theme} />
-        <Part label="활용하면 좋은 기회" text={lite.year.opportunity} />
-        <Part label="주의해야 할 선택" text={lite.year.choice} />
+        <PageHead
+          title="타고난 기질과 올해의 카드가 만날 때"
+          sub={`성격 ${P.nameKo} · 영혼 ${S.nameKo} · 올해 ${Y.nameKo}, 세 장을 함께 읽었어요.`}
+        />
+        <Highlight text={lite.combo.highlight} />
+        <Part label="일과 성장" text={lite.combo.work} />
+        <Part label="금전과 선택" text={lite.combo.money} />
         <PageNo />
       </Page>
 
-      {/* 7쪽: 실천 사항 + 안내 */}
+      {/* 7쪽: 기질과 올해의 카드가 만날 때 (2) */}
       <Page size="A4" style={s.page}>
-        <PageHead title="올해 해볼 만한 세 가지" />
+        <PageHead title="타고난 기질과 올해의 카드가 만날 때" sub="관계, 그리고 나 자신" />
+        <Part label="인간관계와 연애" text={lite.combo.relationships} />
+        <Part label="나 자신과 내면의 변화" text={lite.combo.inner} />
+        {lite.combo.consultNote ? (
+          <View style={[s.box, { marginTop: 16 }]} wrap={false}>
+            <Text style={s.boxLabel}>상담에서 나눈 고민과 함께 보면</Text>
+            <Text style={[s.body, { fontSize: 15.5 }]}>{lite.combo.consultNote}</Text>
+          </View>
+        ) : null}
+        <PageNo />
+      </Page>
+
+      {/* 8쪽: 나를 위한 실천 가이드 */}
+      <Page size="A4" style={s.page}>
+        <PageHead title="나를 위한 실천 가이드" />
         {lite.actions.map((a, i) => (
           <View key={i} style={s.action} wrap={false}>
             <View style={s.checkBox} />
             <Text style={s.actionText}>{a}</Text>
           </View>
         ))}
-        <View style={{ marginTop: 8 }}>
-          <Text style={s.body}>{lite.closing}</Text>
-        </View>
-        <View style={{ alignItems: "center", marginTop: 12 }}>
-          <RippleOrnament />
-        </View>
-        <View style={s.counselor} wrap={false}>
-          <Text style={s.calloutLabel}>상담사 안내</Text>
-          <Text style={s.small}>
+        <Text style={[s.body, { marginTop: 8 }]}>{lite.closing}</Text>
+        {counselorNote ? (
+          <View style={[s.highlight, { marginTop: 12 }]} wrap={false}>
+            <Text style={[s.boxLabel, { marginBottom: 2 }]}>상담사의 한마디</Text>
+            <Text style={[s.body, { fontSize: 15.5 }]}>{counselorNote}</Text>
+          </View>
+        ) : null}
+        {counselorNote ? null : (
+          <View style={{ alignItems: "center", marginTop: 10 }}>
+            <RippleOrnament />
+          </View>
+        )}
+        <View style={[s.box, { marginTop: 10 }]} wrap={false}>
+          <Text style={s.small}>{LITE_THANKS}</Text>
+          <Text style={[s.boxLabel, { marginTop: 8 }]}>
             {COUNSELOR_INFO.name}
             {COUNSELOR_INFO.contact ? `  ·  ${COUNSELOR_INFO.contact}` : ""}
           </Text>
-          <Text style={[s.small, { marginTop: 4 }]}>{COUNSELOR_INFO.intro}</Text>
-          {LITE_NEXT_STEP ? <Text style={[s.small, { marginTop: 4 }]}>{LITE_NEXT_STEP}</Text> : null}
+          <Text style={s.smallSoft}>
+            {COUNSELOR_INFO.intro}
+            {LITE_NEXT_STEP ? ` ${LITE_NEXT_STEP}` : ""}
+          </Text>
         </View>
-        <Text style={[s.small, { marginTop: 14 }]}>{DISCLAIMER}</Text>
+        <Text style={[s.smallSoft, { marginTop: 10, fontSize: 12 }]}>{DISCLAIMER}</Text>
         <PageNo />
       </Page>
     </Document>

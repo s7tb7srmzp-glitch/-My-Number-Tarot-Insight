@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import DateSelect from "@/components/DateSelect";
-import type { IntakeInput, ReportEdition } from "@/lib/types";
+import { CONSULT_TOPICS } from "@/lib/liteReport";
+import type { ConsultInfo, IntakeInput, ReportEdition } from "@/lib/types";
 
 type Props = {
   onSubmit: (input: IntakeInput) => void;
@@ -28,6 +29,12 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
   const [edition, setEdition] = useState<ReportEdition>("lite");
   const lite = edition === "lite";
   const [error, setError] = useState<string | null>(null);
+  // 라이트: 실제 상담 내용 반영 (모두 선택)
+  const [topic, setTopic] = useState("");
+  const [customTopic, setCustomTopic] = useState("");
+  const [concern, setConcern] = useState("");
+  const [consultMessage, setConsultMessage] = useState("");
+  const [counselorNote, setCounselorNote] = useState("");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,8 +67,17 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
     const trimmedAge = age.trim();
     const parsedAge = trimmedAge ? Number(trimmedAge) : undefined;
 
+    const consult: ConsultInfo = {
+      topic: (topic === "기타" ? customTopic.trim() : topic) || undefined,
+      concern: concern.trim() || undefined,
+      message: consultMessage.trim() || undefined,
+      counselorNote: counselorNote.trim() || undefined,
+    };
+    const hasConsultInput = Object.values(consult).some(Boolean);
+
     onSubmit({
       name: name.trim(),
+      ...(lite && hasConsultInput ? { consult } : {}),
       birth: { year, month, day },
       consultDate: consultDate || todayIso(),
       questions: lite || !trimmedQuestion ? [] : [trimmedQuestion],
@@ -151,7 +167,7 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
           {(
             [
               ["full", "정식", "성격·영혼 + 3년 흐름 + 질문 1개 답변"],
-              ["lite", "라이트", "성격·영혼 + 올해 흐름 (후기 보너스용)"],
+              ["lite", "라이트", "기질 + 올해 흐름 + 상담 반영 (후기 보너스용)"],
             ] as const
           ).map(([value, label, desc]) => (
             <label
@@ -193,6 +209,73 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
             무엇이 궁금한지 한 문장으로 적어주세요. 너무 짧으면 답이 일반론이 돼요.
           </span>
         </label>
+      )}
+
+      {lite && (
+        <details className="rounded-2xl border border-rose-100 bg-white/60 px-4 py-3 text-sm text-ink">
+          <summary className="cursor-pointer font-medium">상담 내용 반영 (선택)</summary>
+          <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+            한두 문장만 적어도 6~8쪽에 반영돼요. 비워 두면 카드 해석만으로 만들어요. 고민과 상담 메시지는 PDF에 그대로
+            실리지 않고, 이 화면을 닫으면 저장되지 않아요.
+          </p>
+          <div className="mt-3 flex flex-col gap-3">
+            <label className="flex flex-col gap-1">
+              상담 주제
+              <select value={topic} onChange={(e) => setTopic(e.target.value)} className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-200">
+                <option value="">선택 안 함</option>
+                {CONSULT_TOPICS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+                <option value="기타">기타 (직접 입력)</option>
+              </select>
+            </label>
+            {topic === "기타" && (
+              <input
+                type="text"
+                value={customTopic}
+                onChange={(e) => setCustomTopic(e.target.value)}
+                placeholder="상담 주제를 적어주세요"
+                maxLength={30}
+                className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-200"
+              />
+            )}
+            <label className="flex flex-col gap-1">
+              내담자의 핵심 고민
+              <textarea
+                value={concern}
+                onChange={(e) => setConcern(e.target.value)}
+                rows={2}
+                maxLength={200}
+                placeholder="예: 헤어진 연인과 다시 연락해도 될지 고민"
+                className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-200"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              상담에서 전한 핵심 메시지
+              <textarea
+                value={consultMessage}
+                onChange={(e) => setConsultMessage(e.target.value)}
+                rows={2}
+                maxLength={200}
+                placeholder="예: 서두르기보다 내 감정부터 정리하는 시기라고 전함"
+                className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-200"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              상담사의 한마디 <span className="text-xs text-ink-soft">(PDF 마지막 쪽에 입력한 그대로 실려요)</span>
+              <textarea
+                value={counselorNote}
+                onChange={(e) => setCounselorNote(e.target.value)}
+                rows={2}
+                maxLength={120}
+                placeholder="예: 상담 때 말씀하신 계획, 천천히 해 보셔도 괜찮아요."
+                className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-200"
+              />
+            </label>
+          </div>
+        </details>
       )}
 
       {error && <p className="text-sm text-rose-600">{error}</p>}
