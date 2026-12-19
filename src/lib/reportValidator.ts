@@ -42,6 +42,9 @@ const COLD_READING = [
   /[가-힣]*(셨|었|았|였|웠|했)을\s?가능성이\s?(커|크|높)/,
 ];
 
+/** 자료를 읽어주는 듯한 간접 인용 표현 ("~다고 하니", "~라고 하니까") */
+const DATA_READING = /[가-힣]+(다|라)고\s?(하니|하니까|하는데|해요|합니다|하죠)/;
+
 /** 짧은 질문에서 내담자의 사정을 추측하는 문장 */
 const QUESTION_GUESSING = [
   /수 있다는 생각이 들/,
@@ -213,6 +216,15 @@ export function findReportIssues(
       const m = hit.match(re)!;
       issues.push(`"${m[0]}"처럼 내담자가 말하지 않은 과거 사건이나 감정을 넘겨짚는 표현이 있어요. "~한 일이 있었다면"처럼 조건형으로 바꾸거나 카드의 흐름 설명으로 바꿔주세요.`);
       break;
+    }
+  }
+
+  // 자료를 읽어주는 투 ("~라고 하니")
+  {
+    const hit = sentences.find((s) => DATA_READING.test(s));
+    if (hit) {
+      const m = hit.match(DATA_READING)!;
+      issues.push(`"${m[0]}"처럼 자료를 읽어주는 투의 표현이 있어요. "~라고 하니" 없이 카드의 뜻을 직접 서술형으로 바꿔주세요.`);
     }
   }
 

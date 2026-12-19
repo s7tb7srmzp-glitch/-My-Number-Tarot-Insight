@@ -18,3 +18,9 @@ export const DISCLAIMER =
  */
 export const LITE_NEXT_STEP =
   "궁금한 고민이 생기면 네이버 엑스퍼트 채팅 상담에서 이 리포트를 바탕으로 이어서 이야기 나눠요.";
+
+/**
+ * 카드 계산 과정(예: "1973+10+22=2005, 2+0+0+5=7")을 PDF·화면에 보여줄지 여부.
+ * 계산 방식이 그대로 공개되므로 기본값은 false(숨김). 다시 보이게 하려면 true로 바꾼다.
+ */
+export const SHOW_CALC_PROCESS = false;

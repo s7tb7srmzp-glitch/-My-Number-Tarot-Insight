@@ -1,6 +1,6 @@
 import { Document, Page, View, Text, Image, Font, StyleSheet, Svg, Path, Circle } from "@react-pdf/renderer";
 import { getCardById } from "@/lib/cardData";
-import { COUNSELOR_INFO, DISCLAIMER, LITE_NEXT_STEP } from "@/lib/brand";
+import { COUNSELOR_INFO, DISCLAIMER, LITE_NEXT_STEP, SHOW_CALC_PROCESS } from "@/lib/brand";
 import { explainPersonalitySoul, explainYearCard } from "@/lib/numerology";
 import { personalYearPeriod } from "@/lib/prompt";
 import { withBasePath } from "@/lib/basePath";
@@ -511,7 +511,9 @@ export default function ReportDocument({
                 ]
           }
         />
-        <CalcBox lines={[`성격카드  ${calcPS.personality}`, `영혼카드  ${calcPS.soul}`]} />
+        {SHOW_CALC_PROCESS && (
+          <CalcBox lines={[`성격카드  ${calcPS.personality}`, `영혼카드  ${calcPS.soul}`]} />
+        )}
 
         <View style={{ flex: 1 }} />
 
@@ -573,11 +575,13 @@ export default function ReportDocument({
         {/* 정식(3장)은 키워드를 카드 아래에 바로 적고 그림 묘사는 각 흐름 본문 첫 문장에서
             다룬다 — 세 장의 그림 설명까지 넣으면 한 페이지를 넘친다. 라이트(1장)는 그림까지 표시. */}
         {lite && <CardNotes ids={yearCards.map((c) => ({ id: c.id, role: c.role }))} />}
-        <CalcBox
-          lines={yearCards.map(
-            (c) => `${c.role}  ${explainYearCard(cards.anchorYear + c.offset, month, day)}`
-          )}
-        />
+        {SHOW_CALC_PROCESS && (
+          <CalcBox
+            lines={yearCards.map(
+              (c) => `${c.role}  ${explainYearCard(cards.anchorYear + c.offset, month, day)}`
+            )}
+          />
+        )}
 
         <View style={{ flex: 1 }} />
 

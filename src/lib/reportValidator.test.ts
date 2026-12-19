@@ -167,4 +167,14 @@ describe("findReportIssues — 7차 리포트(가족 시험본)에서 나온 문
     expect(issues.some((i) => i.includes("용두사미"))).toBe(true);
     expect(issues.some((i) => i.includes("직업 이름"))).toBe(true);
   });
+
+  it("자료를 읽어주는 '~라고 하니' 표현을 잡는다", () => {
+    const issues = findReportIssues([sec("이직, 승진 같은 변화가 찾아올 수 있다고 하니 마음의 준비를 해두세요.")], "마무리", cards);
+    expect(issues.some((i) => i.includes("자료를 읽어주는"))).toBe(true);
+  });
+
+  it("일반적인 서술은 '~다고 하니' 검사에 걸리지 않는다", () => {
+    const issues = findReportIssues([sec("올해는 속도를 늦추고 정리하는 시간이 어울려요.")], "마무리", cards);
+    expect(issues.some((i) => i.includes("자료를 읽어주는"))).toBe(false);
+  });
 });
