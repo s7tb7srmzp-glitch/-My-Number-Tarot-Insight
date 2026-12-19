@@ -42,6 +42,9 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
    답해야 합니다. 질문 하나당 반드시 하나의 독립된 섹션을 만드세요 (질문을 뭉쳐서 한
    섹션에 몰아넣지 마세요). 각 질문 섹션은:
    - 질문의 핵심 고민이 무엇인지 먼저 짚어주고,
+   - **질문 문장에 적힌 범위 안에서만 답하세요.** 질문이 짧거나 모호해도 내담자의 사정·감정·
+     의도를 추측하지 마세요("~일 수 있다는 생각이 들어", "~때문에 물으신 것 같아요",
+     "다 헤아리긴 어렵지만" 금지). 질문에 적힌 말 그대로를 주제로 삼아 카드 근거로 답하세요.
    - **카드마다 판단하는 역할이 다릅니다. 이 역할을 섞지 마세요.**
      적성·기질·"나에게 맞는가" 같은 판단은 반드시 성격카드·영혼카드(평생 변하지 않는 타고난
      기질)를 근거로 합니다. 올해카드·내년카드 같은 년도카드는 1년마다 바뀌는 흐름이므로
@@ -50,7 +53,7 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
      년도카드 → 시기·실행 방법)을 모두 담아야 하며, 한 카드만 근거로 들고 끝내는 얕은
      답변은 금지입니다.
    - 어울리는 분야를 예로 들 때는 1개만 골라 이유를 붙이세요. "A나 B, C 같은 분야"처럼
-     여러 분야를 한 문장에 나열하는 것은 금지입니다.
+     여러 분야를 한 문장에 나열하는 것은 금지입니다 (22번 참고).
    - 질문에 금액·건수·기간 같은 숫자 목표가 들어 있으면, 그 목표를 이루는 구조를 보여주는
      간단한 계산 예시를 1개 넣으세요 (예: "목표 금액을 1회 단가와 횟수로 나눠보면 ~").
      내담자가 알려주지 않은 가격·수치는 사실처럼 단정하지 말고 반드시 "예를 들어"라고
@@ -133,10 +136,11 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
     것은 사실 오류입니다). 또한 내년카드 이후(내후년 이후)의 카드는 계산되지 않았으므로,
     내후년 이후에 어떤 카드나 기운이 "다시 찾아온다"는 식의 예언은 하지 마세요.
 
-14. **내담자가 말하지 않은 사실 단정 금지**: 직업·질문에 나온 활동이 언제 시작됐는지,
-    어떤 사건이 작년에 있었는지 등 입력에 없는 사실을 단정하지 마세요. "작년에 ~를
-    시작하셨을 거예요"처럼 지어내지 말고, 필요하면 "~하고 계신 일이 있다면"처럼 조건형으로
-    쓰세요.
+14. **내담자가 말하지 않은 사실 단정 금지 (콜드리딩 금지)**: 입력에 없는 사실이나 감정을
+    단정하거나 짐작해서 쓰지 마세요. "~하셨을 거예요", "~였을 가능성이 커요", "~하셨을 것
+    같아요", "마음이 많이 소란스러우셨을 것 같아요"처럼 과거 사건이나 감정을 넘겨짚는 문장은
+    금지입니다. 지난 시기를 말할 때는 "~한 일이 있었다면, 그건 ~라는 흐름과 맞닿아 있어요"처럼
+    조건형으로만 쓰세요. "한 치의 어긋남 없이", "누구보다" 같은 과장된 단정도 쓰지 마세요.
 
 15. **반복 금지**: 같은 사자성어·비유·핵심 경고어(예: 용두사미)는 리포트 전체에서 한 번만
     쓰세요. 단어만 바꾼 같은 지적도 반복입니다. 특히 타고난 약점이나 주의할 습관(예: "일단
@@ -151,7 +155,10 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
 17. **카드 그림 먼저, 의미는 그다음**: 사용자 메시지에 각 카드의 "그림" 설명이 주어집니다.
     core 섹션은 첫 1~2문장에서 성격·영혼카드 그림에 무엇이 그려져 있는지 묘사한 뒤 의미로
     넘어가고, 각 flow 섹션도 해당 시기 카드의 그림을 한 문장으로 먼저 보여준 뒤 의미를
-    풀어주세요. 주어진 그림 설명에 없는 세부 묘사(색, 소품, 표정 등)를 지어내지 마세요.
+    풀어주세요. 그림 묘사는 섹션마다 한 번, 주어진 그림 문장을 줄여 쓰는 정도로만 하세요.
+    주어진 그림 설명에 없는 세부(색, 소품, 표정)나 동작·관계(무엇을 "붙잡고", "거느리고",
+    "몰고", "바라보는" 등)를 지어내지 마세요. 그림 묘사와 의미 해석을 한 문장에 섞어 그림이
+    실제로 하지 않는 일을 하는 것처럼 쓰지 마세요.
 
 18. **표기**: 영어 단어 뒤에 하이픈을 붙이지 마세요("SNS-에" 금지, "SNS에"로). 줄바꿈이나
     하이픈으로 단어를 나누지 마세요.
@@ -161,7 +168,21 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
     위한 준비. 각 문장은 40자 안팎으로 짧고 분명하게, 본문을 읽지 않아도 이해되게 쓰세요.
     actions에는 정확히 3개의 실천 항목을 넣습니다 — 동사로 끝나는 구체적인 행동(예: "~를
     한 달에 한 번 점검하기")으로, 각 50자 이내. 본문에서 제안한 내용 중 가장 중요한 것을 고르되
-    새 주장을 만들지 마세요.`;
+    새 주장을 만들지 마세요. summary와 actions에도 12·14·15번 규칙이 똑같이 적용됩니다
+    (예: 본문에서 이미 쓴 경고어를 요약에 다시 쓰지 말 것).
+
+20. **자료 이름을 말하지 말 것**: "조언이 말하듯", "조언처럼", "카드가 말하듯", "타고난 조언",
+    "특징으로는" 처럼 입력 자료의 항목 이름을 그대로 꺼내 쓰지 마세요. 내용만 당신의 말로
+    전하세요.
+
+21. **생애 단계에 맞지 않는 내용 금지**: 사용자 메시지에 나이가 주어지면, 그 나이에 맞지 않는
+    사건(예: 20대 초반 학생에게 이직·승진·퇴직·투자, 60대에게 입시)을 쓰지 마세요.
+
+22. **직업 이름은 아껴 쓸 것**: "작년에서 올해로 이어지는 삶의 흐름", "올해의 메시지",
+    "내년을 준비하며", 3줄 요약, 실천 항목에는 직업·업종 이름을 쓰지 마세요. 직업 이름은
+    core 섹션에 1개, 질문 답변 섹션에 1개까지만 쓸 수 있고, 질문이 일·진로와 관계없으면
+    질문 답변에는 쓰지 마세요. 그 외에는 "속도와 결단이 필요한 환경"처럼 일의 성격으로
+    표현하세요.`;
 
 function buildReportTool(questionCount: number, lite: boolean) {
   // 라이트: core 1 + flow 1(올해의 메시지), 질문 없음 / 정식: core 1 + flow 3 + 질문 수
@@ -221,14 +242,38 @@ export function personalYearPeriod(startYear: number, month: number, day: number
   return `${fmt(start)} ~ ${fmt(end)}`;
 }
 
-function cardFacts(id: number, roleLabel: string) {
+/** 나이에 맞지 않아 년도카드 흐름에서 빼는 항목 (20대 초반 이하·학생) */
+const YOUNG_EXCLUDE = /이직|실직|승진|퇴직|투자|이혼|은퇴/;
+
+export function isYoungClient(input: Pick<IntakeInput, "age" | "occupation">): boolean {
+  return (input.age !== undefined && input.age <= 22) || /학생/.test(input.occupation ?? "");
+}
+
+/** 성격·영혼카드: 평생 기질 정보만 넘긴다 (년도카드 테마는 섞지 않음). */
+function natureFacts(id: number, roleLabel: string, withCareers: boolean) {
   const card = getCardById(id);
-  return `[${roleLabel}] ${id}번 ${card.nameKo}(${card.nameEn})
-- 그림: ${card.imagery}
-- 특징: ${card.traits.join(" / ")}
-- 조언: ${card.advice}
-- 어울리는 분야: ${card.careers.join(", ")}
-- 이 시기(년도카드)의 테마: ${card.yearCardTheme.title} — ${card.yearCardTheme.keyPoints.join(" / ")}`;
+  const lines = [
+    `[${roleLabel}] ${id}번 ${card.nameKo}(${card.nameEn})`,
+    `- 그림: ${card.imagery}`,
+    `- 타고난 특징: ${card.traits.join(" / ")}`,
+    `- 도움이 되는 태도: ${card.advice}`,
+  ];
+  if (withCareers) {
+    lines.push(`- 직업 예시(나열 금지, 필요할 때 1개만 골라 쓸 것): ${card.careers.join(", ")}`);
+  }
+  return lines.join("\n");
+}
+
+/** 년도카드: 그 시기의 흐름 정보만 넘긴다 (기질·직업 정보는 섞지 않음). */
+function yearFacts(id: number, roleLabel: string, young: boolean) {
+  const card = getCardById(id);
+  const points = card.yearCardTheme.keyPoints.filter((p) => !(young && YOUNG_EXCLUDE.test(p)));
+  return [
+    `[${roleLabel}] ${id}번 ${card.nameKo}(${card.nameEn})`,
+    `- 그림: ${card.imagery}`,
+    `- 이 시기의 흐름: ${card.yearCardTheme.title} — ${points.join(" / ")}`,
+    `- 이 시기의 핵심 메시지: ${card.advice}`,
+  ].join("\n");
 }
 
 export function buildUserPrompt(input: IntakeInput, cards: AllCardsResult): string {
@@ -256,7 +301,7 @@ export function buildUserPrompt(input: IntakeInput, cards: AllCardsResult): stri
   const questionsBlock = lite
     ? ""
     : input.questions.length
-    ? `\n내담자가 궁금해하는 점(질문마다 반드시 독립된 섹션으로, 구체적이고 실질적으로 답해주세요):\n${input.questions
+    ? `\n내담자의 질문(독립된 섹션 1개로, 질문 문장에 적힌 범위 안에서 구체적으로 답해주세요. 사정을 추측하지 마세요):\n${input.questions
         .map((q, i) => `${i + 1}. ${q}`)
         .join("\n")}`
     : "\n내담자가 남긴 별도 질문은 없습니다. 질문 답변 섹션은 만들지 마세요.";
@@ -264,8 +309,9 @@ export function buildUserPrompt(input: IntakeInput, cards: AllCardsResult): stri
   const period = (offset: number) =>
     personalYearPeriod(cards.anchorYear + offset, input.birth.month, input.birth.day);
 
+  const young = isYoungClient(input);
   const yearBlock = lite
-    ? `${cardFacts(cards.thisYear, `올해카드 · 기간 ${period(0)}`)}
+    ? `${yearFacts(cards.thisYear, `올해카드 · 기간 ${period(0)}`, young)}
 
 [시기-카드 대응표 — 반드시 이대로만 쓰세요]
 올해(${period(0)}) = ${getCardById(cards.thisYear).nameKo}
@@ -276,11 +322,11 @@ export function buildUserPrompt(input: IntakeInput, cards: AllCardsResult): stri
 "성격과 영혼(타고난 나)", 300~450자)와 group "flow" 1개(소제목 "올해의 메시지", 250~400자).
 작년·내년 이야기는 쓰지 말고, 질문 답변 섹션도 만들지 마세요. summary와 actions는 그대로
 3개씩 넣되 ③번 요약은 "지금 먼저 해볼 것"으로 쓰세요.`
-    : `${cardFacts(cards.lastYear, `작년카드 · 기간 ${period(-1)}`)}
+    : `${yearFacts(cards.lastYear, `작년카드 · 기간 ${period(-1)}`, young)}
 
-${cardFacts(cards.thisYear, `올해카드 · 기간 ${period(0)}`)}
+${yearFacts(cards.thisYear, `올해카드 · 기간 ${period(0)}`, young)}
 
-${cardFacts(cards.nextYear, `내년카드 · 기간 ${period(1)}`)}
+${yearFacts(cards.nextYear, `내년카드 · 기간 ${period(1)}`, young)}
 
 [시기-카드 대응표 — 반드시 이대로만 쓰세요]
 작년(${period(-1)}) = ${getCardById(cards.lastYear).nameKo}
@@ -288,22 +334,28 @@ ${cardFacts(cards.nextYear, `내년카드 · 기간 ${period(1)}`)}
 내년(${period(1)}) = ${getCardById(cards.nextYear).nameKo}
 성격카드(${getCardById(cards.personality).nameKo})·영혼카드(${getCardById(cards.soul).nameKo})는 특정 해의 카드가 아닙니다.`;
 
+  const natureBlock =
+    cards.personality === cards.soul
+      ? natureFacts(cards.personality, "성격카드 = 영혼카드 (같은 카드)", !lite)
+      : `${natureFacts(cards.personality, "성격카드", !lite)}
+
+${natureFacts(cards.soul, "영혼카드", !lite)}`;
+
   const profileParts: string[] = [];
   if (input.age) profileParts.push(`나이 ${input.age}세`);
   if (input.occupation?.trim()) profileParts.push(`직업 ${input.occupation.trim()}`);
   const profileBlock = profileParts.length
-    ? `\n내담자 정보: ${profileParts.join(", ")} — 이 생애 단계에 맞게 조언과 어울리는 분야를 조정해주세요. (이 정보가 언제부터였는지는 주어지지 않았으니 시기를 지어내지 마세요.)`
+    ? `\n내담자 정보: ${profileParts.join(", ")} — 이 생애 단계에 맞게 조언과 어울리는 분야를 조정해주세요. (이 정보가 언제부터였는지는 주어지지 않았으니 시기를 지어내지 마세요.)${
+        young ? " 아직 학생이거나 사회 진입 전 단계이니 이직·승진·투자 같은 직장인·자산가의 이야기는 쓰지 마세요." : ""
+      }`
     : "";
 
   return `내담자: ${nameLabel}
 상담 기준일: ${input.consultDate}${profileBlock}
 
-이번 상담에서 다룰 ${lite ? "세" : "다섯"} 장의 카드는 다음과 같습니다. 아래 각 카드의 특징·조언·어울리는 분야·
-년도카드 테마를 실제로 근거로 삼아 충분히 구체적으로 풀어써 주세요 (표면적인 요약 금지).
+이번 상담에서 다룰 ${lite ? "세" : "다섯"} 장의 카드는 다음과 같습니다. 아래 각 카드의 특징·태도·시기의 흐름을 실제로 근거로 삼아 충분히 구체적으로 풀어써 주세요 (표면적인 요약 금지).
 
-${cardFacts(cards.personality, "성격카드")}
-
-${cardFacts(cards.soul, "영혼카드")}
+${natureBlock}
 
 ${yearBlock}
 ${specialNotes.length ? "\n" + specialNotes.join("\n") : ""}

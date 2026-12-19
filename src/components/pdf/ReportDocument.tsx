@@ -1,6 +1,6 @@
 import { Document, Page, View, Text, Image, Font, StyleSheet, Svg, Path, Circle } from "@react-pdf/renderer";
 import { getCardById } from "@/lib/cardData";
-import { COUNSELOR_INFO, DISCLAIMER } from "@/lib/brand";
+import { COUNSELOR_INFO, DISCLAIMER, LITE_NEXT_STEP } from "@/lib/brand";
 import { explainPersonalitySoul, explainYearCard } from "@/lib/numerology";
 import { personalYearPeriod } from "@/lib/prompt";
 import { withBasePath } from "@/lib/basePath";
@@ -661,6 +661,9 @@ export default function ReportDocument({
           <Text style={styles.infoLine}>{COUNSELOR_INFO.intro}</Text>
           {COUNSELOR_INFO.contact ? (
             <Text style={styles.infoLine}>문의 {COUNSELOR_INFO.contact}</Text>
+          ) : null}
+          {lite && LITE_NEXT_STEP ? (
+            <Text style={[styles.infoLine, { marginTop: 6 }]}>{LITE_NEXT_STEP}</Text>
           ) : null}
         </View>
         <Text style={[styles.smallNote, { marginTop: 12 }]}>{DISCLAIMER}</Text>
