@@ -5,7 +5,7 @@ export type IntakeInput = {
   birth: BirthDate;
   /** 상담 기준일 (년도카드 anchor 계산에 사용) */
   consultDate: string; // YYYY-MM-DD
-  /** 내담자가 궁금해하는 점, 최대 3개(선택) */
+  /** 내담자가 궁금해하는 점, 최대 1개(선택) */
   questions: string[];
   /** 내담자 나이(선택) — AI가 어울리는 분야/조언을 생애주기에 맞게 조정하도록 참고용으로만 쓰인다 */
   age?: number;

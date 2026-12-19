@@ -19,6 +19,9 @@ const REQUEST_TIMEOUT_MS = 75_000;
 // 예전 4096으로는 JSON 응답이 다 끝나기 전에 잘리는 경우가 있었다.
 const MAX_TOKENS = 8192;
 
+/** 검수기에서 문제가 나왔을 때 AI에게 다시 쓰게 하는 최대 횟수 */
+const MAX_REWRITES = 2;
+
 class TruncatedResponseError extends Error {
   constructor() {
     super("AI 응답이 max_tokens 제한에 걸려 도중에 잘렸습니다.");
@@ -138,11 +141,18 @@ export async function getInterpretation(rawInput: IntakeInput): Promise<Interpre
 
     let { response, toolUse, report } = await requestReport();
     const contextWords = [input.name, input.occupation ?? "", ...input.questions];
-    let issues = findReportIssues(report.sections, report.closing, cards, contextWords);
+    const check = (r: typeof report) =>
+      findReportIssues(r.sections, r.closing, cards, contextWords, {
+        summary: cleanList(r.summary),
+        actions: cleanList(r.actions),
+        age: input.age,
+        occupation: input.occupation,
+      });
+    let issues = check(report);
 
-    // 사실 오류·금지 표현이 발견되면 문제점을 짚어서 딱 1번만 다시 쓰게 한다.
-    // 재시도 자체가 실패하면 첫 번째 리포트를 그대로 쓰고 경고만 남긴다.
-    if (issues.length > 0) {
+    // 문제가 발견되면 문제점을 짚어서 최대 2번까지 다시 쓰게 한다.
+    // 재시도가 실패하거나 더 나빠지면 그때까지 가장 나은 결과를 쓰고 경고만 남긴다.
+    for (let attempt = 0; attempt < MAX_REWRITES && issues.length > 0; attempt++) {
       try {
         messages.push(
           { role: "assistant", content: response.content },
@@ -154,25 +164,20 @@ export async function getInterpretation(rawInput: IntakeInput): Promise<Interpre
                 tool_use_id: toolUse.id,
                 is_error: true,
                 content:
-                  "제출된 리포트에서 다음 문제가 발견됐어요. 문제가 된 문장만 고치고 나머지 내용과 분량은 유지한 채 submit_report로 다시 제출해주세요.\n- " +
+                  "제출된 리포트에서 다음 문제가 발견됐어요. 문제가 된 문장만 고치고 나머지 내용과 분량은 유지한 채 submit_report로 다시 제출해주세요. 3줄 요약과 실천 항목도 함께 확인해주세요.\n- " +
                   issues.join("\n- "),
               },
             ],
           }
         );
         const retry = await requestReport();
-        const retryIssues = findReportIssues(
-          retry.report.sections,
-          retry.report.closing,
-          cards,
-          contextWords
-        );
-        if (retryIssues.length <= issues.length) {
-          ({ response, toolUse, report } = retry);
-          issues = retryIssues;
-        }
+        const retryIssues = check(retry.report);
+        if (retryIssues.length > issues.length) break;
+        ({ response, toolUse, report } = retry);
+        issues = retryIssues;
       } catch (retryError) {
-        console.error("리포트 자동 수정 재요청 실패, 첫 번째 결과를 사용합니다:", retryError);
+        console.error("리포트 자동 수정 재요청 실패, 이전 결과를 사용합니다:", retryError);
+        break;
       }
     }
 

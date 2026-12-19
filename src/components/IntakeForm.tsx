@@ -9,6 +9,8 @@ type Props = {
   submitting: boolean;
 };
 
+const MIN_QUESTION_LENGTH = 10;
+
 function todayIso(): string {
   const d = new Date();
   const mm = String(d.getMonth() + 1).padStart(2, "0");
@@ -22,19 +24,26 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
   const [occupation, setOccupation] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [consultDate, setConsultDate] = useState(todayIso());
-  const [questions, setQuestions] = useState(["", "", ""]);
+  const [question, setQuestion] = useState("");
   const [edition, setEdition] = useState<ReportEdition>("full");
   const lite = edition === "lite";
   const [error, setError] = useState<string | null>(null);
-
-  function handleQuestionChange(index: number, value: string) {
-    setQuestions((prev) => prev.map((q, i) => (i === index ? value : q)));
-  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
+    if (!name.trim()) {
+      setError("이름을 입력해주세요. 리포트 표지와 본문에 들어가요.");
+      return;
+    }
+    const trimmedQuestion = question.trim();
+    if (!lite && trimmedQuestion && trimmedQuestion.length < MIN_QUESTION_LENGTH) {
+      setError(
+        `질문이 너무 짧아요. AI가 사정을 짐작하지 않도록 무엇이 궁금한지 한 문장으로 적어주세요 (${MIN_QUESTION_LENGTH}자 이상, 예: "올해 이직해도 괜찮을까요?").`
+      );
+      return;
+    }
     if (!birthDate) {
       setError("생년월일을 입력해주세요.");
       return;
@@ -55,7 +64,7 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
       name: name.trim(),
       birth: { year, month, day },
       consultDate: consultDate || todayIso(),
-      questions: lite ? [] : questions.map((q) => q.trim()).filter(Boolean).slice(0, 3),
+      questions: lite || !trimmedQuestion ? [] : [trimmedQuestion],
       edition,
       age: parsedAge && Number.isFinite(parsedAge) ? parsedAge : undefined,
       occupation: occupation.trim() || undefined,
@@ -79,9 +88,10 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
       </div>
 
       <label className="flex flex-col gap-1.5 text-sm text-ink">
-        이름 <span className="text-ink-soft">(선택)</span>
+        이름
         <input
           type="text"
+          required
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="상담을 받으실 분의 이름"
@@ -140,7 +150,7 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
         <div className="flex gap-2">
           {(
             [
-              ["full", "정식", "성격·영혼 + 3년 흐름 + 질문 답변"],
+              ["full", "정식", "성격·영혼 + 3년 흐름 + 질문 1개 답변"],
               ["lite", "라이트", "성격·영혼 + 올해 흐름 (후기 보너스용)"],
             ] as const
           ).map(([value, label, desc]) => (
@@ -167,22 +177,22 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
       </fieldset>
 
       {!lite && (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-ink">
-            궁금한 점 <span className="text-ink-soft">(선택, 최대 3개)</span>
-          </p>
-          {questions.map((q, i) => (
-            <input
-              key={i}
-              type="text"
-              value={q}
-              onChange={(e) => handleQuestionChange(i, e.target.value)}
-              placeholder={`질문 ${i + 1}`}
-              maxLength={120}
-              className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm text-ink outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-200"
-            />
-          ))}
-        </div>
+        <label className="flex flex-col gap-1.5 text-sm text-ink">
+          <span>
+            궁금한 점 <span className="text-ink-soft">(선택, 1개)</span>
+          </span>
+          <input
+            type="text"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="예: 올해 이직해도 괜찮을까요?"
+            maxLength={120}
+            className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm text-ink outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-200"
+          />
+          <span className="text-xs text-ink-soft">
+            무엇이 궁금한지 한 문장으로 적어주세요. 너무 짧으면 답이 일반론이 돼요.
+          </span>
+        </label>
       )}
 
       {error && <p className="text-sm text-rose-600">{error}</p>}
