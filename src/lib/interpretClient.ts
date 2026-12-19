@@ -35,7 +35,7 @@ class TruncatedResponseError extends Error {
  */
 function isValidReport(
   value: unknown
-): value is { sections: NarrativeSection[]; closing: string } {
+): value is { sections: NarrativeSection[]; closing: string; summary?: unknown; actions?: unknown } {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
   if (!Array.isArray(v.sections) || v.sections.length === 0) return false;
@@ -81,7 +81,17 @@ function describeError(error: unknown): string {
  * 실패 사유는 aiFailureReason으로 정확히 남긴다 (그래야 "키를 넣었는데 왜 기본
  * 서사가 나오지?" 같은 혼란을 없앨 수 있다).
  */
-export async function getInterpretation(input: IntakeInput): Promise<InterpretResult> {
+/** summary/actions는 있으면 쓰고, 형식이 이상하면 버린다 (리포트 전체를 실패로 만들지 않음). */
+function cleanList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const list = value.filter((v): v is string => typeof v === "string" && v.trim() !== "").map((v) => v.trim());
+  return list.length ? list.slice(0, 3) : undefined;
+}
+
+export async function getInterpretation(rawInput: IntakeInput): Promise<InterpretResult> {
+  // 라이트 버전은 질문을 받지 않는다.
+  const input: IntakeInput =
+    rawInput.edition === "lite" ? { ...rawInput, questions: [] } : rawInput;
   const consultDate = input.consultDate ? new Date(input.consultDate) : new Date();
   const cards = computeAllCards(input.birth, consultDate);
 
@@ -127,7 +137,8 @@ export async function getInterpretation(input: IntakeInput): Promise<InterpretRe
     };
 
     let { response, toolUse, report } = await requestReport();
-    let issues = findReportIssues(report.sections, report.closing, cards);
+    const contextWords = [input.name, input.occupation ?? "", ...input.questions];
+    let issues = findReportIssues(report.sections, report.closing, cards, contextWords);
 
     // 사실 오류·금지 표현이 발견되면 문제점을 짚어서 딱 1번만 다시 쓰게 한다.
     // 재시도 자체가 실패하면 첫 번째 리포트를 그대로 쓰고 경고만 남긴다.
@@ -150,7 +161,12 @@ export async function getInterpretation(input: IntakeInput): Promise<InterpretRe
           }
         );
         const retry = await requestReport();
-        const retryIssues = findReportIssues(retry.report.sections, retry.report.closing, cards);
+        const retryIssues = findReportIssues(
+          retry.report.sections,
+          retry.report.closing,
+          cards,
+          contextWords
+        );
         if (retryIssues.length <= issues.length) {
           ({ response, toolUse, report } = retry);
           issues = retryIssues;
@@ -164,6 +180,8 @@ export async function getInterpretation(input: IntakeInput): Promise<InterpretRe
       cards,
       sections: report.sections,
       closing: report.closing,
+      summary: cleanList(report.summary),
+      actions: cleanList(report.actions),
       usedAI: true,
       qualityWarnings: issues.length ? issues : undefined,
     };

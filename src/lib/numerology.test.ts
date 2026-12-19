@@ -121,3 +121,23 @@ describe("computeAllCards", () => {
     expect(result.nextYear).toBe(getYearCardNumber(2024, 5, 24));
   });
 });
+
+import { explainPersonalitySoul, explainYearCard } from "./numerology";
+
+describe("계산 과정 표시", () => {
+  it("성격·영혼카드 계산 과정을 실제 계산과 같게 보여준다", () => {
+    expect(explainPersonalitySoul({ year: 1986, month: 10, day: 9 })).toEqual({
+      personality: "1986+10+9=2005, 2+0+0+5=7",
+      soul: "7 (한 자리 수라 그대로)",
+    });
+  });
+
+  it("두 자리 성격카드는 영혼카드 축약 과정을 보여준다", () => {
+    // 1990+1+1=1992 → 21
+    expect(explainPersonalitySoul({ year: 1990, month: 1, day: 1 }).soul).toBe("21, 2+1=3");
+  });
+
+  it("년도카드 계산 과정", () => {
+    expect(explainYearCard(2026, 10, 9)).toBe("2026+10+9=2045, 2+0+4+5=11");
+  });
+});

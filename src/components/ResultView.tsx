@@ -11,6 +11,8 @@ type Props = {
   usedAI: boolean;
   aiFailureReason?: string;
   qualityWarnings?: string[];
+  summary?: string[];
+  actions?: string[];
   onGenerateReport: () => void;
   generatingReport: boolean;
   onReset: () => void;
@@ -35,11 +37,14 @@ export default function ResultView({
   usedAI,
   aiFailureReason,
   qualityWarnings,
+  summary,
+  actions,
   onGenerateReport,
   generatingReport,
   onReset,
 }: Props) {
   const nameLabel = input.name?.trim() ? `${input.name.trim()}님` : "내담자님";
+  const lite = input.edition === "lite";
 
   const {
     core: coreSections,
@@ -76,6 +81,17 @@ export default function ResultView({
         </div>
       )}
 
+      {summary && summary.length > 0 && (
+        <div className="rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm sm:p-8">
+          <h2 className="text-center text-lg font-medium text-ink">세 줄 요약</h2>
+          <ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-relaxed text-ink">
+            {summary.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+
       {/* 그룹 1: 타고난 나 (성격 + 영혼) */}
       <div className="flex flex-col gap-5 rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm backdrop-blur-sm sm:p-8">
         <h2 className="text-center text-lg font-medium text-ink">
@@ -95,19 +111,21 @@ export default function ResultView({
       {/* 그룹 2: 3년의 흐름 스프레드 (작년 - 올해 - 내년) */}
       <div className="flex flex-col gap-5 rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm backdrop-blur-sm sm:p-8">
         <h2 className="text-center text-lg font-medium text-ink">
-          3년의 흐름 — 작년 · 올해 · 내년
+          {lite ? "올해의 흐름" : "3년의 흐름 — 작년 · 올해 · 내년"}
         </h2>
         <p className="text-center text-xs text-ink-soft">
-          이 세 장은 1월~12월 달력이 아니라 {nameLabel}의 생일({input.birth.month}월{" "}
+          {lite ? "올해카드는" : "이 세 장은"} 1월~12월 달력이 아니라 {nameLabel}의 생일({input.birth.month}월{" "}
           {input.birth.day}일)을 기준으로 나뉘어요. 생일부터 다음 생일 전날까지가 한 해로
           이어집니다.
         </p>
         <div className="flex items-end justify-center gap-3 py-2 sm:gap-5">
-          <CardBadge
-            roleLabel="작년카드"
-            cardId={cards.lastYear}
-            wrapperClassName="-rotate-6 translate-y-2"
-          />
+          {!lite && (
+            <CardBadge
+              roleLabel="작년카드"
+              cardId={cards.lastYear}
+              wrapperClassName="-rotate-6 translate-y-2"
+            />
+          )}
           <CardBadge
             roleLabel="올해카드"
             cardId={cards.thisYear}
@@ -115,11 +133,13 @@ export default function ResultView({
             size="lg"
             wrapperClassName="z-10"
           />
-          <CardBadge
-            roleLabel="내년카드"
-            cardId={cards.nextYear}
-            wrapperClassName="rotate-6 translate-y-2"
-          />
+          {!lite && (
+            <CardBadge
+              roleLabel="내년카드"
+              cardId={cards.nextYear}
+              wrapperClassName="rotate-6 translate-y-2"
+            />
+          )}
         </div>
         <div className="flex flex-col gap-6 border-t border-rose-100 pt-5">
           {flowSections.map((s, i) => (
@@ -153,6 +173,17 @@ export default function ResultView({
           {closing}
         </p>
       </div>
+
+      {actions && actions.length > 0 && (
+        <div className="rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm sm:p-8">
+          <h2 className="text-center text-lg font-medium text-ink">오늘부터 해볼 세 가지</h2>
+          <ul className="mt-3 flex flex-col gap-2 text-[15px] leading-relaxed text-ink">
+            {actions.map((a, i) => (
+              <li key={i}>□ {a}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
         <button

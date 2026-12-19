@@ -21,6 +21,8 @@ type Stage =
       usedAI: boolean;
       aiFailureReason?: string;
       qualityWarnings?: string[];
+      summary?: string[];
+      actions?: string[];
     }
   | { step: "error"; input: IntakeInput; message: string };
 
@@ -41,6 +43,8 @@ export default function Home() {
         usedAI: data.usedAI,
         aiFailureReason: data.aiFailureReason,
         qualityWarnings: data.qualityWarnings,
+        summary: data.summary,
+        actions: data.actions,
       });
     } catch (e) {
       setStage({
@@ -56,7 +60,14 @@ export default function Home() {
     setGeneratingReport(true);
     try {
       const { downloadReportPdf } = await import("@/lib/generateReportPdf");
-      await downloadReportPdf(stage.input, stage.cards, stage.sections, stage.closing);
+      await downloadReportPdf(
+        stage.input,
+        stage.cards,
+        stage.sections,
+        stage.closing,
+        stage.summary,
+        stage.actions
+      );
     } catch (e) {
       console.error(e);
       alert("PDF 리포트를 만드는 중 문제가 발생했어요. 잠시 후 다시 시도해주세요.");
@@ -116,6 +127,8 @@ export default function Home() {
             usedAI={stage.usedAI}
             aiFailureReason={stage.aiFailureReason}
             qualityWarnings={stage.qualityWarnings}
+            summary={stage.summary}
+            actions={stage.actions}
             onGenerateReport={handleGenerateReport}
             generatingReport={generatingReport}
             onReset={handleReset}

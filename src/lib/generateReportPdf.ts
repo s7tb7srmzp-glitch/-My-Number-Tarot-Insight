@@ -7,7 +7,9 @@ export async function downloadReportPdf(
   input: IntakeInput,
   cards: AllCardsResult,
   sections: NarrativeSection[],
-  closing: string
+  closing: string,
+  summary?: string[],
+  actions?: string[]
 ) {
   const [{ pdf }, { default: ReportDocument }] = await Promise.all([
     import("@react-pdf/renderer"),
@@ -20,6 +22,8 @@ export async function downloadReportPdf(
     cards,
     sections,
     closing,
+    summary,
+    actions,
   }) as Parameters<typeof pdf>[0];
 
   const blob = await pdf(element).toBlob();
@@ -28,7 +32,8 @@ export async function downloadReportPdf(
 
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${nameForFile}_수비학타로상담리포트.pdf`;
+  const editionTag = input.edition === "lite" ? "_라이트" : "";
+  a.download = `${nameForFile}_수비학타로상담리포트${editionTag}.pdf`;
   document.body.appendChild(a);
   a.click();
   a.remove();

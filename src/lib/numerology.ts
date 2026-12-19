@@ -168,3 +168,55 @@ export function computeAllCards(
     isTwentyTwoSpecial,
   };
 }
+
+/** "1996", "1+9+9+6=25" */
+function digitStep(n: number): string {
+  return `${String(n).split("").join("+")}=${digitSum(n)}`;
+}
+
+/**
+ * 리포트에 보여줄 계산 과정 (예: "1986+10+9=2005, 2+0+0+5=7").
+ * 실제 계산 함수와 같은 규칙을 따라가며 문자열만 만든다.
+ */
+export function explainPersonalitySoul(birth: BirthDate): { personality: string; soul: string } {
+  const raw = birth.year + birth.month + birth.day;
+  const steps = [`${birth.year}+${birth.month}+${birth.day}=${raw}`];
+  let s = digitSum(raw);
+  steps.push(digitStep(raw));
+  while (s > 22) {
+    steps.push(digitStep(s));
+    s = digitSum(s);
+  }
+  if (s === 22) {
+    return {
+      personality: `${steps.join(", ")}, 22는 성격카드 4번, 영혼카드 0번으로 봐요`,
+      soul: "22는 0번(바보)으로 봐요",
+    };
+  }
+  const soulSteps: string[] = [];
+  let soul = s;
+  while (soul > 9) {
+    soulSteps.push(digitStep(soul));
+    soul = digitSum(soul);
+  }
+  return {
+    personality: steps.join(", "),
+    soul: soulSteps.length ? `${s}, ${soulSteps.join(", ")}` : `${s} (한 자리 수라 그대로)`,
+  };
+}
+
+/** 년도카드 계산 과정 (예: "2026+9+10=2045, 2+0+4+5=11") */
+export function explainYearCard(targetYear: number, birthMonth: number, birthDay: number): string {
+  const raw = targetYear + birthMonth + birthDay;
+  const steps = [`${targetYear}+${birthMonth}+${birthDay}=${raw}`, digitStep(raw)];
+  let s = digitSum(raw);
+  while (s > 21) {
+    if (s === 22) {
+      steps.push("22는 0(바보)");
+      break;
+    }
+    steps.push(digitStep(s));
+    s = digitSum(s);
+  }
+  return steps.join(", ");
+}

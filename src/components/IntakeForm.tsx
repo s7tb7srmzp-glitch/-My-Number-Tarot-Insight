@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import DateSelect from "@/components/DateSelect";
-import type { IntakeInput } from "@/lib/types";
+import type { IntakeInput, ReportEdition } from "@/lib/types";
 
 type Props = {
   onSubmit: (input: IntakeInput) => void;
@@ -23,6 +23,8 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
   const [birthDate, setBirthDate] = useState("");
   const [consultDate, setConsultDate] = useState(todayIso());
   const [questions, setQuestions] = useState(["", "", ""]);
+  const [edition, setEdition] = useState<ReportEdition>("full");
+  const lite = edition === "lite";
   const [error, setError] = useState<string | null>(null);
 
   function handleQuestionChange(index: number, value: string) {
@@ -53,7 +55,8 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
       name: name.trim(),
       birth: { year, month, day },
       consultDate: consultDate || todayIso(),
-      questions: questions.map((q) => q.trim()).filter(Boolean).slice(0, 3),
+      questions: lite ? [] : questions.map((q) => q.trim()).filter(Boolean).slice(0, 3),
+      edition,
       age: parsedAge && Number.isFinite(parsedAge) ? parsedAge : undefined,
       occupation: occupation.trim() || undefined,
     });
@@ -132,22 +135,55 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
         yearTo={new Date().getFullYear() + 1}
       />
 
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-ink">
-          궁금한 점 <span className="text-ink-soft">(선택, 최대 3개)</span>
-        </p>
-        {questions.map((q, i) => (
-          <input
-            key={i}
-            type="text"
-            value={q}
-            onChange={(e) => handleQuestionChange(i, e.target.value)}
-            placeholder={`질문 ${i + 1}`}
-            maxLength={120}
-            className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm text-ink outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-200"
-          />
-        ))}
-      </div>
+      <fieldset className="flex flex-col gap-2 text-sm text-ink">
+        <legend className="mb-1">리포트 종류</legend>
+        <div className="flex gap-2">
+          {(
+            [
+              ["full", "정식", "성격·영혼 + 3년 흐름 + 질문 답변"],
+              ["lite", "라이트", "성격·영혼 + 올해 흐름 (후기 보너스용)"],
+            ] as const
+          ).map(([value, label, desc]) => (
+            <label
+              key={value}
+              className={`flex flex-1 cursor-pointer flex-col rounded-xl border px-3 py-2 ${
+                edition === value ? "border-rose-400 bg-rose-50" : "border-rose-200 bg-white"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="edition"
+                  value={value}
+                  checked={edition === value}
+                  onChange={() => setEdition(value)}
+                />
+                {label}
+              </span>
+              <span className="mt-0.5 text-xs text-ink-soft">{desc}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {!lite && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-ink">
+            궁금한 점 <span className="text-ink-soft">(선택, 최대 3개)</span>
+          </p>
+          {questions.map((q, i) => (
+            <input
+              key={i}
+              type="text"
+              value={q}
+              onChange={(e) => handleQuestionChange(i, e.target.value)}
+              placeholder={`질문 ${i + 1}`}
+              maxLength={120}
+              className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm text-ink outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-200"
+            />
+          ))}
+        </div>
+      )}
 
       {error && <p className="text-sm text-rose-600">{error}</p>}
 
