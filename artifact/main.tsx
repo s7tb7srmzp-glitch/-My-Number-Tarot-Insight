@@ -10,7 +10,7 @@ import ResultView from "@/components/ResultView";
 import AppHeader from "@/components/AppHeader";
 import { buildReportPdfBlob, reportPdfFileName } from "@/lib/generateReportPdf";
 import type { AllCardsResult } from "@/lib/numerology";
-import type { IntakeInput, NarrativeSection } from "@/lib/types";
+import type { IntakeInput, LiteReport, NarrativeSection } from "@/lib/types";
 import {
   getInterpretationViaClaude,
   MODEL_CHOICES,
@@ -30,6 +30,7 @@ type Run = {
   qualityWarnings?: string[];
   summary?: string[];
   actions?: string[];
+  lite?: LiteReport;
   meta: RunMeta;
 };
 
@@ -162,6 +163,7 @@ function ResultArea({
         qualityWarnings={run.qualityWarnings}
         summary={run.summary}
         actions={run.actions}
+        liteReport={run.lite}
         onGenerateReport={onGenerate}
         generatingReport={generatingReport}
         onReset={onReset}
@@ -214,9 +216,9 @@ function App({ initial }: { initial: Stage }) {
     ctlRef.current = ctl;
     setProgress({});
     setNotice(null);
-    // 정식판만 모델을 지정한다. 라이트판은 항상 기본 등급 하나.
+    // 라이트판은 Sonnet 5.5 하나로 만든다. 정식판은 선택한 모델(비교 포함).
     const keys: ModelKey[] =
-      input.edition === "lite" ? ["default"] : mode === "both" ? ["opus", "sonnet"] : [mode];
+      input.edition === "lite" ? ["sonnet"] : mode === "both" ? ["opus", "sonnet"] : [mode];
     setStage({ step: "loading", input, keys });
     try {
       const results = await Promise.all(
@@ -240,6 +242,7 @@ function App({ initial }: { initial: Stage }) {
         qualityWarnings: r.qualityWarnings,
         summary: r.summary,
         actions: r.actions,
+        lite: r.lite,
         meta: r.meta,
       }));
       setStage({ step: "result", input, runs, active: 0 });
@@ -266,7 +269,8 @@ function App({ initial }: { initial: Stage }) {
         run.sections,
         run.closing,
         run.summary,
-        run.actions
+        run.actions,
+        run.lite
       );
       // 비교할 때는 어느 모델로 만든 파일인지 파일명으로 구분한다.
       const baseName = reportPdfFileName(stage.input);

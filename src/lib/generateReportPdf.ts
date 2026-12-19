@@ -1,7 +1,7 @@
 "use client";
 
 import type { AllCardsResult } from "@/lib/numerology";
-import type { IntakeInput, NarrativeSection } from "@/lib/types";
+import type { IntakeInput, LiteReport, NarrativeSection } from "@/lib/types";
 
 export function reportPdfFileName(input: IntakeInput): string {
   const nameForFile = input.name?.trim() ? input.name.trim() : "상담리포트";
@@ -16,14 +16,17 @@ export async function buildReportPdfBlob(
   sections: NarrativeSection[],
   closing: string,
   summary?: string[],
-  actions?: string[]
+  actions?: string[],
+  lite?: LiteReport
 ) {
-  const [{ pdf }, { default: ReportDocument }] = await Promise.all([
-    import("@react-pdf/renderer"),
-    import("@/components/pdf/ReportDocument"),
-  ]);
-
   const { default: React } = await import("react");
+  const { pdf } = await import("@react-pdf/renderer");
+  if (input.edition === "lite" && lite) {
+    const { default: LiteReportDocument } = await import("@/components/pdf/LiteReportDocument");
+    const liteElement = React.createElement(LiteReportDocument, { input, cards, lite }) as Parameters<typeof pdf>[0];
+    return pdf(liteElement).toBlob();
+  }
+  const { default: ReportDocument } = await import("@/components/pdf/ReportDocument");
   const element = React.createElement(ReportDocument, {
     input,
     cards,
@@ -42,9 +45,10 @@ export async function downloadReportPdf(
   sections: NarrativeSection[],
   closing: string,
   summary?: string[],
-  actions?: string[]
+  actions?: string[],
+  lite?: LiteReport
 ) {
-  const blob = await buildReportPdfBlob(input, cards, sections, closing, summary, actions);
+  const blob = await buildReportPdfBlob(input, cards, sections, closing, summary, actions, lite);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

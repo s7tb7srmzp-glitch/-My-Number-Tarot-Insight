@@ -30,7 +30,42 @@ export type NarrativeSection = {
   group: NarrativeGroup;
 };
 
+/**
+ * 라이트 리포트(후기 보너스)의 구조화된 내용.
+ * 소제목 단위로 나뉘어 있어서 PDF가 각 부분을 따로 배치한다.
+ */
+export type LiteReport = {
+  /** 3줄 요약: 타고난 기질 / 올해의 핵심 / 지금 먼저 할 것 */
+  summary: string[];
+  core: {
+    /** 성격카드와 영혼카드가 같은 카드일 때만 있다 */
+    sameCardNote?: string;
+    strengths: string;
+    cautions: string;
+    environment: string;
+    /** 이 페이지에서 가장 중요한 한 문장 (본문에서 되풀이하지 않는다) */
+    highlight: string;
+  };
+  year: {
+    /** 올해카드 키워드 3개 중 활용할 에너지 쪽 */
+    energyKeywords: string[];
+    /** 올해카드 키워드 3개 중 주의할 부분 쪽 */
+    cautionKeywords: string[];
+    energyNote: string;
+    cautionNote: string;
+    theme: string;
+    opportunity: string;
+    choice: string;
+    highlight: string;
+  };
+  /** 성격카드와 올해카드의 조합을 반영한 실천 사항 3개 */
+  actions: string[];
+  closing: string;
+};
+
 export type InterpretResponse = {
+  /** 라이트 리포트일 때의 구조화된 내용 (sections는 검사·호환용으로 함께 채워진다) */
+  lite?: LiteReport;
   sections: NarrativeSection[];
   closing: string;
   usedAI: boolean;

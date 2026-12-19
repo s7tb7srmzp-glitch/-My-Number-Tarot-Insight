@@ -8,11 +8,12 @@
  * 프롬프트·검수기·폴백은 기존 코드를 그대로 쓴다.
  */
 import { computeAllCards } from "@/lib/numerology";
-import { SYSTEM_PROMPT, buildReportToolForInput, buildUserPrompt } from "@/lib/prompt";
+import { systemPromptFor, userPromptFor, reportToolFor } from "@/lib/reportPrompt";
+import { buildLiteFallback, findLiteIssues, liteToSections, normalizeLite } from "@/lib/liteReport";
 import { buildFallbackNarrative } from "@/lib/fallbackNarrative";
 import { findReportIssues } from "@/lib/reportValidator";
 import type { AllCardsResult } from "@/lib/numerology";
-import type { IntakeInput, InterpretResponse, NarrativeSection } from "@/lib/types";
+import type { IntakeInput, InterpretResponse, LiteReport, NarrativeSection } from "@/lib/types";
 
 export type ModelKey = "opus" | "sonnet" | "default";
 
@@ -117,7 +118,7 @@ function parseJson(text: string): unknown {
 }
 
 function formatInstruction(input: IntakeInput): string {
-  const schema = buildReportToolForInput(input).input_schema;
+  const schema = reportToolFor(input).input_schema;
   return `[제출 형식 — 이 환경에서는 submit_report 도구가 없습니다]
 위에서 "submit_report로 제출"이라고 한 부분은 아래 JSON 하나로 답하는 것으로 대신합니다.
 JSON 앞뒤에 다른 글을 쓰지 말고, 아래 스키마에 맞는 JSON 객체 하나만 답하세요.
@@ -155,6 +156,14 @@ export function describeSampleError(e: unknown): string {
   }
 }
 
+/** AI를 쓰지 못할 때의 기본 문장. 라이트는 라이트 전용 구조로 만든다. */
+function fallbackFor(input: IntakeInput, cards: AllCardsResult): InterpretResponse {
+  const base = buildFallbackNarrative(input, cards);
+  if (input.edition !== "lite") return base;
+  const lite = buildLiteFallback(input, cards);
+  return { ...base, lite, sections: liteToSections(lite), summary: lite.summary, actions: lite.actions, closing: lite.closing };
+}
+
 export type Progress = { phase: "writing" | "rewriting"; attempt: number; chars: number; issues?: number };
 
 export async function getInterpretationViaClaude(
@@ -187,7 +196,7 @@ export async function getInterpretationViaClaude(
   if (!sample) {
     return {
       cards,
-      ...buildFallbackNarrative(input, cards),
+      ...fallbackFor(input, cards),
       aiFailureReason: "Claude 앱 밖에서 열려서 AI를 부를 수 없어요. 기본 문장으로 만들었어요.",
       meta: makeMeta(0, 0, true),
     };
@@ -196,10 +205,11 @@ export async function getInterpretationViaClaude(
   const turns: Turn[] = [
     {
       role: "user",
-      content: `${SYSTEM_PROMPT}\n\n---\n\n${buildUserPrompt(input, cards)}\n\n---\n\n${formatInstruction(input)}`,
+      content: `${systemPromptFor(input)}\n\n---\n\n${userPromptFor(input, cards)}\n\n---\n\n${formatInstruction(input)}`,
     },
   ];
 
+  const isLite = input.edition === "lite";
   const ask = async (phase: Progress["phase"], attempt: number, issues?: number) => {
     const { text, truncated, modelApplied, modelTierApplied } = await sample(turns, {
       modelTier: choice.tier,
@@ -211,14 +221,21 @@ export async function getInterpretationViaClaude(
     applied.model = modelApplied;
     applied.tier = modelTierApplied;
     if (truncated) throw { code: "truncated", message: "truncated" };
-    const report = parseJson(text);
+    const parsed = parseJson(text);
+    if (isLite) {
+      const lite = normalizeLite(parsed);
+      if (!lite) throw { code: "bad_format", message: "bad format" };
+      const report = { sections: liteToSections(lite), closing: lite.closing, summary: lite.summary, actions: lite.actions };
+      return { text, report, lite };
+    }
+    const report = parsed;
     if (!isValidReport(report)) throw { code: "bad_format", message: "bad format" };
-    return { text, report };
+    return { text, report, lite: undefined as LiteReport | undefined };
   };
 
   const contextWords = [input.name, input.occupation ?? "", ...input.questions];
-  const check = (r: { sections: NarrativeSection[]; closing: string; summary?: unknown; actions?: unknown }) =>
-    findReportIssues(r.sections, r.closing, cards, contextWords, {
+  const check = (r: { sections: NarrativeSection[]; closing: string; summary?: unknown; actions?: unknown; lite?: LiteReport }) =>
+    r.lite ? findLiteIssues(r.lite, input, cards) : findReportIssues(r.sections, r.closing, cards, contextWords, {
       summary: cleanList(r.summary),
       actions: cleanList(r.actions),
       age: input.age,
@@ -227,8 +244,8 @@ export async function getInterpretationViaClaude(
 
   try {
     onProgress({ phase: "writing", attempt: 0, chars: 0 });
-    let { text, report } = await ask("writing", 0);
-    let issues = check(report);
+    let { text, report, lite } = await ask("writing", 0);
+    let issues = check({ ...report, lite });
     counts.firstIssues = issues.length;
 
     for (let attempt = 1; attempt <= MAX_REWRITES && issues.length > 0; attempt++) {
@@ -246,9 +263,9 @@ export async function getInterpretationViaClaude(
         counts.rewrites = attempt;
         onProgress({ phase: "rewriting", attempt, chars: 0, issues: issues.length });
         const retry = await ask("rewriting", attempt, issues.length);
-        const retryIssues = check(retry.report);
+        const retryIssues = check({ ...retry.report, lite: retry.lite });
         if (retryIssues.length > issues.length) break;
-        ({ text, report } = retry);
+        ({ text, report, lite } = retry);
         issues = retryIssues;
       } catch (retryError) {
         if ((retryError as SampleError)?.code === "cancelled") throw retryError;
@@ -263,6 +280,7 @@ export async function getInterpretationViaClaude(
       closing: report.closing,
       summary: cleanList(report.summary),
       actions: cleanList(report.actions),
+      ...(lite ? { lite } : {}),
       usedAI: true,
       qualityWarnings: issues.length ? issues : undefined,
       meta: makeMeta(text.length, issues.length, false),
@@ -272,7 +290,7 @@ export async function getInterpretationViaClaude(
     console.error("AI 해석 생성 실패, 기본 문장으로 대체합니다:", error);
     return {
       cards,
-      ...buildFallbackNarrative(input, cards),
+      ...fallbackFor(input, cards),
       aiFailureReason: describeSampleError(error),
       meta: makeMeta(0, 0, true),
     };

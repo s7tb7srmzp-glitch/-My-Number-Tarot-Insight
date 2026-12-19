@@ -9,7 +9,7 @@ import type { AllCardsResult } from "@/lib/numerology";
 import type { IntakeInput, NarrativeSection } from "@/lib/types";
 
 let fontsRegistered = false;
-function ensureFontsRegistered() {
+export function ensureFontsRegistered() {
   if (fontsRegistered) return;
   Font.register({
     family: "NotoSerifKR",
@@ -37,15 +37,15 @@ function ensureFontsRegistered() {
   fontsRegistered = true;
 }
 
-const ROSE = "#B76E79";
-const ROSE_DARK = "#7E4550";
-const SAND_BG = "#FDFBF7";
-const SAND_LINE = "#EFE3D3";
-const INK = "#4A3B35";
-const INK_SOFT = "#7A6A5F";
-const INK_DEEP = "#2A1F1B";
-const META_GRAY = "#8C8C8C";
-const GLINT_GOLD = "#C9A15D";
+export const ROSE = "#B76E79";
+export const ROSE_DARK = "#7E4550";
+export const SAND_BG = "#FDFBF7";
+export const SAND_LINE = "#EFE3D3";
+export const INK = "#4A3B35";
+export const INK_SOFT = "#7A6A5F";
+export const INK_DEEP = "#2A1F1B";
+export const META_GRAY = "#8C8C8C";
+export const GLINT_GOLD = "#C9A15D";
 
 const styles = StyleSheet.create({
   page: {
@@ -271,7 +271,7 @@ function Footer() {
  * "윤슬"(햇빛에 반짝이는 잔물결) 모티프의 절제된 장식.
  * 얇은 물결 선 두 줄 + 옅은 빛 알갱이(작은 점) 몇 개로만 구성해 과하지 않게 표현한다.
  */
-function RippleOrnament() {
+export function RippleOrnament() {
   return (
     <Svg width="220" height="30" viewBox="0 0 220 30">
       <Path
@@ -297,7 +297,7 @@ function RippleOrnament() {
   );
 }
 
-function CoverPage({
+export function CoverPage({
   nameLabel,
   consultDate,
   lite,

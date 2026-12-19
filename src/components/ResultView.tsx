@@ -1,7 +1,8 @@
 import CardBadge from "./CardBadge";
 import { groupSections } from "@/lib/sectionGrouping";
 import type { AllCardsResult } from "@/lib/numerology";
-import type { IntakeInput, NarrativeSection } from "@/lib/types";
+import { ROLE_PERSONALITY, ROLE_SOUL } from "@/lib/liteReport";
+import type { IntakeInput, LiteReport, NarrativeSection } from "@/lib/types";
 
 type Props = {
   input: IntakeInput;
@@ -13,6 +14,7 @@ type Props = {
   qualityWarnings?: string[];
   summary?: string[];
   actions?: string[];
+  liteReport?: LiteReport;
   onGenerateReport: () => void;
   generatingReport: boolean;
   onReset: () => void;
@@ -29,6 +31,79 @@ function SectionBlock({ section }: { section: NarrativeSection }) {
   );
 }
 
+function Part({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <h4 className="text-sm font-medium text-rose-600">{label}</h4>
+      <p className="text-[15px] leading-relaxed text-ink">{text}</p>
+    </div>
+  );
+}
+
+function KeyLine({ text }: { text: string }) {
+  return (
+    <p className="rounded-xl border-l-4 border-rose-400 bg-rose-50 px-4 py-3 text-base font-medium leading-relaxed text-ink">
+      {text}
+    </p>
+  );
+}
+
+/** 라이트 리포트 화면: 소제목 단위로 나뉜 구조 그대로 보여준다 */
+function LiteBody({ report, cards, nameLabel }: { report: LiteReport; cards: AllCardsResult; nameLabel: string }) {
+  return (
+    <>
+      <div className="flex flex-col gap-5 rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm sm:p-8">
+        <h2 className="text-center text-lg font-medium text-ink">타고난 나 · 성격과 영혼</h2>
+        <div className="flex justify-center gap-5">
+          <CardBadge roleLabel="성격카드" cardId={cards.personality} highlight size="lg" />
+          <CardBadge roleLabel="영혼카드" cardId={cards.soul} highlight size="lg" />
+        </div>
+        <p className="text-center text-xs leading-relaxed text-ink-soft">
+          {ROLE_PERSONALITY}
+          <br />
+          {ROLE_SOUL}
+        </p>
+        <KeyLine text={report.core.highlight} />
+        {report.core.sameCardNote && (
+          <div className="rounded-xl border border-rose-100 bg-white p-3 text-[15px] leading-relaxed text-ink">
+            <p className="text-xs text-rose-600">성격카드와 영혼카드가 같은 카드예요</p>
+            {report.core.sameCardNote}
+          </div>
+        )}
+        <Part label="타고난 강점" text={report.core.strengths} />
+        <Part label="주의해야 할 성향" text={report.core.cautions} />
+        <Part label="강점을 발휘하기 좋은 환경" text={report.core.environment} />
+      </div>
+
+      <div className="flex flex-col gap-5 rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm sm:p-8">
+        <h2 className="text-center text-lg font-medium text-ink">올해의 카드와 메시지</h2>
+        <p className="text-center text-xs text-ink-soft">
+          올해카드는 {nameLabel}의 생일을 기준으로 한 해가 나뉘어요.
+        </p>
+        <div className="flex justify-center">
+          <CardBadge roleLabel="올해카드" cardId={cards.thisYear} highlight size="lg" />
+        </div>
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div className="rounded-xl border border-rose-100 bg-white p-3">
+            <p className="text-xs text-rose-600">활용할 에너지</p>
+            <p className="font-medium text-ink">{report.year.energyKeywords.join(" · ")}</p>
+            <p className="mt-1 leading-relaxed text-ink">{report.year.energyNote}</p>
+          </div>
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
+            <p className="text-xs text-rose-600">주의할 부분</p>
+            <p className="font-medium text-ink">{report.year.cautionKeywords.join(" · ")}</p>
+            <p className="mt-1 leading-relaxed text-ink">{report.year.cautionNote}</p>
+          </div>
+        </div>
+        <KeyLine text={report.year.highlight} />
+        <Part label="올해의 핵심 주제" text={report.year.theme} />
+        <Part label="활용하면 좋은 기회" text={report.year.opportunity} />
+        <Part label="주의해야 할 선택" text={report.year.choice} />
+      </div>
+    </>
+  );
+}
+
 export default function ResultView({
   input,
   cards,
@@ -39,6 +114,7 @@ export default function ResultView({
   qualityWarnings,
   summary,
   actions,
+  liteReport,
   onGenerateReport,
   generatingReport,
   onReset,
@@ -92,6 +168,10 @@ export default function ResultView({
         </div>
       )}
 
+      {lite && liteReport ? (
+        <LiteBody report={liteReport} cards={cards} nameLabel={nameLabel} />
+      ) : (
+        <>
       {/* 그룹 1: 타고난 나 (성격 + 영혼) */}
       <div className="flex flex-col gap-5 rounded-3xl border border-rose-200 bg-white/70 p-6 shadow-sm backdrop-blur-sm sm:p-8">
         <h2 className="text-center text-lg font-medium text-ink">
@@ -147,6 +227,9 @@ export default function ResultView({
           ))}
         </div>
       </div>
+
+        </>
+      )}
 
       {/* 그룹 3: 질문에 대한 답 */}
       {questionSections.length > 0 && (

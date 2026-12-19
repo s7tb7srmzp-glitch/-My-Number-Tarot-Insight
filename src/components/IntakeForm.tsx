@@ -25,7 +25,7 @@ export default function IntakeForm({ onSubmit, submitting }: Props) {
   const [birthDate, setBirthDate] = useState("");
   const [consultDate, setConsultDate] = useState(todayIso());
   const [question, setQuestion] = useState("");
-  const [edition, setEdition] = useState<ReportEdition>("full");
+  const [edition, setEdition] = useState<ReportEdition>("lite");
   const lite = edition === "lite";
   const [error, setError] = useState<string | null>(null);
 
