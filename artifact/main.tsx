@@ -57,7 +57,9 @@ function App({ initial }: { initial: Stage }) {
   const [notice, setNotice] = useState<string | null>(null);
   const ctlRef = useRef<AbortController | null>(null);
   const stageRef = useRef(stage);
-  stageRef.current = stage;
+  useEffect(() => {
+    stageRef.current = stage;
+  }, [stage]);
 
   // 새 버전이 배포돼 화면이 다시 열려도 만들어 둔 리포트가 사라지지 않게 한다.
   useEffect(() => {
