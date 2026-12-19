@@ -19,7 +19,7 @@ import type { LiteReport } from "./types";
 const cardsOf = (c: (typeof LITE_CASES)[number]) => computeAllCards(c.input.birth, new Date(c.input.consultDate));
 const msgs = (x: LiteIssue[]) => x.map((i) => `[${i.field ?? "-"}] ${i.message}`).join("\n");
 
-describe("가상 내담자 10명: 기준 샘플이 검사기를 통과한다", () => {
+describe("가상 내담자 사례(10명 + 비교용 1건): 기준 샘플이 검사기를 통과한다", () => {
   for (const c of LITE_CASES) {
     it(c.key, () => {
       expect(msgs(findLiteIssues(c.report, c.input, cardsOf(c)))).toBe("");
@@ -35,7 +35,7 @@ describe("계산·데이터 검증", () => {
     const got = Object.fromEntries(LITE_CASES.map((c) => [c.key.slice(0, 3), [cardsOf(c).personality, cardsOf(c).soul, cardsOf(c).thisYear]]));
     expect(got).toEqual({
       K01: [5, 5, 9], K02: [5, 5, 13], K03: [12, 3, 10], K04: [4, 0, 14], K05: [21, 3, 15],
-      K06: [4, 4, 15], K07: [7, 7, 16], K08: [19, 1, 14], K09: [10, 1, 11], K10: [14, 5, 10],
+      K06: [4, 4, 15], K07: [7, 7, 16], K08: [19, 1, 14], K09: [10, 1, 11], K10: [14, 5, 10], K11: [5, 5, 13],
     });
   });
   it("생일 전이면 전년도 생일부터 기간이 시작된다 (K02, 12월 28일생, 기준일 12월 19일)", () => {
@@ -110,6 +110,25 @@ describe("검사기가 잘못된 글을 잡는다", () => {
   it("실천 사항이 본문을 그대로 옮김", () =>
     expect(run((r) => (r.actions[2] = "계약이나 서류가 걸린 일은 꼼꼼하게 확인하는 습관 들이기"))).toContain("옮겼"));
   it("이름 반복", () => expect(run((r) => (r.closing = `서지안님, ${r.closing} 서지안님의 장점이고 서지안님답게.`))).toContain("이름"));
+  it("번역투·보고서투 표현 (실제 생성본에서 나온 예)", () => {
+    for (const bad of ["속도와 결단이 살아나는 편이에요.", "여러 일을 한꺼번에 쥐고 있어요.", "진행 중인 일 위에 새 일이 얹히면 힘들어요.", "조급함이 올라오기 쉬워요.", "현장형 환경이 맞아요.", "성급한 시비 판정은 피하세요.", "사전 점검을 한 번 끼우면 좋아요.", "정의 카드의 흐름에는 요구가 담겨 있어요."]) {
+      expect(run((r) => (r.core.environment = `${bad} 역할이 분명한 곳에서 힘이 잘 나는 편이에요.`))).toContain("어색한 표현");
+    }
+  });
+  it("고치라는 말이 너무 많으면 잡는다", () =>
+    expect(run((r) => (r.combo.inner += " 기준을 점검하고 판단을 확인하고 마무리를 살펴보세요. 주의도 확인해요."))).toContain("고치라는 말"));
+  it("같은 조언이 여러 영역에 반복", () =>
+    expect(run((r) => {
+      r.combo.work += " 계약도 꼼꼼히 보세요.";
+      r.combo.relationships += " 관계에서도 서류처럼 약속을 남겨 두세요.";
+    })).toContain("계약·서류"));
+  it("관계 해석을 일반론으로", () => expect(run((r) => (r.combo.relationships += " 상대의 이야기를 끝까지 듣는 것이 좋아요."))).toContain("일반 조언"));
+  it("카드 자료에 있어도 건강 이야기는 쓰지 않는다 (정의: 건강 이상)", () =>
+    expect(run((r) => (r.combo.inner += " 올해는 건강 이상에도 주의하세요."))).toContain("건강"));
+  it("실천 사항이 모두 일·계획 관리", () =>
+    expect(run((r) => (r.actions = ["올해 시작한 일을 성과별로 나눠 목록 만들기", "결제 전에 조건을 표로 비교하기", "이번 달 계획을 주 단위로 쪼개 적기"]))).toContain("일·계획 관리"));
+  it("상담 정보가 있는데 마무리에 그 고민이 없음", () =>
+    expect(run((r) => (r.closing = "흐름을 읽는 힘과 재주를 조합하는 힘은 쉽게 얻을 수 없는 장점이에요. 올해의 방향을 스스로 정해 보세요."))).toContain("마무리"));
   it("글자 수 초과·미달은 해당 항목에 표시된다", () => {
     const out = findLiteIssues({ ...structuredClone(base.report), relation: "짧아요." }, base.input, cards);
     expect(out.find((i) => i.field === "relation")?.message).toContain("자예요");
@@ -165,7 +184,7 @@ describe("카드 조합별 차별성", () => {
   it("서로 다른 사례끼리 같은 문장이 없다", () => {
     const seen = new Map<string, string>();
     const dup: string[] = [];
-    for (const c of LITE_CASES) for (const t of texts(c)) for (const s of t.split(/(?<=[.?!])\s+/)) {
+    for (const c of LITE_CASES.filter((x) => !x.key.startsWith("K11"))) for (const t of texts(c)) for (const s of t.split(/(?<=[.?!])\s+/)) {
       const prev = seen.get(s);
       if (prev && prev !== c.key) dup.push(`${s} (${prev}, ${c.key})`);
       seen.set(s, c.key);
@@ -180,5 +199,22 @@ describe("카드 조합별 차별성", () => {
   it("모든 사례의 실천 사항이 서로 다르다", () => {
     const all = LITE_CASES.flatMap((c) => c.report.actions);
     expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe("상담 정보 반영 차이 (같은 사람 K02 상담 있음 / K11 상담 없음)", () => {
+  const [withC, without] = [LITE_CASES[1], LITE_CASES.find((c) => c.key.startsWith("K11"))!];
+  it("상담 있음: 상담 문단이 있고, 마무리와 일 영역이 그 고민(병원·옮길지)을 다룬다", () => {
+    expect(withC.report.combo.consultNote).toBeTruthy();
+    expect(withC.report.closing).toContain("병원");
+    expect(withC.report.combo.work).toMatch(/옮길지|머물지/);
+  });
+  it("상담 없음: 상담 문단이 없고, 이직을 가정하지 않는다", () => {
+    expect(without.report.combo.consultNote).toBeUndefined();
+    expect(JSON.stringify(without.report)).not.toMatch(/옮길|이직|상담에서/);
+  });
+  it("두 리포트의 마무리·실천 사항이 다르다", () => {
+    expect(withC.report.closing).not.toBe(without.report.closing);
+    expect(withC.report.actions.filter((a) => without.report.actions.includes(a))).toEqual([]);
   });
 });

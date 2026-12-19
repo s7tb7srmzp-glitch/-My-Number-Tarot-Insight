@@ -81,7 +81,7 @@ function LiteBody({ report, cards, input }: { report: LiteReport; cards: AllCard
       <div className={card}>
         <h2 className="text-center text-lg font-medium text-ink">타고난 기질과 행동 패턴</h2>
         <KeyLine text={report.core.highlight} />
-        <Part label="사고방식과 움직이게 하는 동기" text={report.core.mindset} />
+        <Part label="생각하는 방식과 원동력" text={report.core.mindset} />
         <Part label="강점이 지나칠 때" text={report.core.strengthChain} />
         <Part label="관계와 갈등에서" text={report.core.relationships} />
         <Part label="힘이 나는 환경" text={report.core.environment} />

@@ -64,11 +64,13 @@ async function pageCount(el: React.ReactElement) {
   const longInput = { ...base.input, name: "남궁아리스텔라하윤 마리아", consult: { ...base.input.consult, counselorNote: "가나다라 마바사 ".repeat(15).slice(0, 120) } };
   const counts: Record<number, number> = {};
   const bad: string[] = [];
+  const MAX_NO_CONSULT: LiteReport = { ...MAX, combo: { ...MAX.combo, consultNote: undefined } };
+  for (const variant of [MAX, MAX_NO_CONSULT])
   for (let p = 0; p < 22; p++)
     for (let s = 0; s < 22; s++) {
       if (s !== p && s % 3 !== p % 3) continue; // 같은 카드 + 일부 다른 카드 조합
       const cards = { ...c0, personality: p, soul: s, thisYear: (p * 7 + s * 3) % 22 };
-      const n = await pageCount(<LiteReportDocument input={longInput} cards={cards} lite={MAX} />);
+      const n = await pageCount(<LiteReportDocument input={longInput} cards={cards} lite={variant} />);
       counts[n] = (counts[n] ?? 0) + 1;
       if (n !== 8) bad.push(`P${p} S${s} Y${cards.thisYear}: ${n}쪽`);
     }

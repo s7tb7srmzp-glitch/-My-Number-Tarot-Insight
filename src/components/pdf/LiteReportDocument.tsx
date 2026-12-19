@@ -15,9 +15,7 @@ import {
   SAND_BG,
   SAND_LINE,
   INK,
-  INK_SOFT,
   INK_DEEP,
-  META_GRAY,
 } from "./ReportDocument";
 
 /**
@@ -30,6 +28,8 @@ import {
  */
 
 const PINK_BG = "#F7ECEA";
+/** 보조 글자색: 기존 INK_SOFT(#7A6A5F)보다 진하게 해서 아이보리 배경 위 명도 대비를 높였다 */
+const SOFT = "#5C4E45";
 const BODY = 15.5;
 const SMALL = 13;
 
@@ -44,12 +44,16 @@ const s = StyleSheet.create({
     fontSize: BODY,
     lineHeight: 1.7,
   },
-  head: { fontSize: 11.5, letterSpacing: 2, color: ROSE, marginBottom: 5 },
+  head: { fontSize: 11.5, letterSpacing: 2, color: ROSE_DARK, marginBottom: 5 },
   h1: { fontSize: 22, fontWeight: "bold", color: INK_DEEP, lineHeight: 1.35 },
-  sub: { fontSize: SMALL, color: INK_SOFT, marginTop: 4, lineHeight: 1.55 },
+  sub: { fontSize: SMALL, color: SOFT, marginTop: 4, lineHeight: 1.55 },
   rule: { borderBottomWidth: 1, borderBottomColor: SAND_LINE, marginTop: 10, marginBottom: 14 },
   label: { fontSize: 14.5, fontWeight: "bold", color: ROSE_DARK, marginTop: 10, marginBottom: 2 },
   body: { fontSize: BODY, color: INK, lineHeight: 1.65 },
+  /** 정보량이 적은 쪽(6·7쪽)은 글자와 행간을 키워 여백을 줄이고 읽기 쉽게 한다 */
+  bodyLg: { fontSize: 17, color: INK, lineHeight: 1.85 },
+  bodyXl: { fontSize: 17.5, color: INK, lineHeight: 1.9 },
+  labelLg: { fontSize: 15.5, fontWeight: "bold", color: ROSE_DARK, marginTop: 16, marginBottom: 4 },
   highlight: {
     backgroundColor: PINK_BG,
     borderLeftWidth: 3,
@@ -62,7 +66,7 @@ const s = StyleSheet.create({
   box: { borderWidth: 1, borderColor: SAND_LINE, backgroundColor: "#FFFFFF", paddingVertical: 10, paddingHorizontal: 12 },
   boxLabel: { fontSize: 12.5, fontWeight: "bold", color: ROSE_DARK, marginBottom: 3 },
   small: { fontSize: SMALL, color: INK, lineHeight: 1.55 },
-  smallSoft: { fontSize: SMALL, color: INK_SOFT, lineHeight: 1.55 },
+  smallSoft: { fontSize: SMALL, color: SOFT, lineHeight: 1.55 },
   smallRose: { fontSize: SMALL, color: ROSE_DARK, lineHeight: 1.55 },
   summaryBox: {
     borderWidth: 1,
@@ -88,7 +92,7 @@ const s = StyleSheet.create({
     left: 42,
     right: 42,
     fontSize: 11,
-    color: INK_SOFT,
+    color: SOFT,
     textAlign: "center",
   },
   // 표지
@@ -96,8 +100,8 @@ const s = StyleSheet.create({
   coverHead: { fontSize: 13, letterSpacing: 3, color: ROSE_DARK, textAlign: "center" },
   coverTitle: { fontFamily: "NanumMyeongjo", fontWeight: "bold", color: INK_DEEP, textAlign: "center", marginTop: 14 },
   coverSubtitle: { fontFamily: "NanumMyeongjo", fontSize: 18, color: ROSE_DARK, textAlign: "center", marginTop: 12 },
-  coverInfo: { fontSize: 14, color: META_GRAY, textAlign: "center", marginTop: 4, letterSpacing: 0.5 },
-  coverNote: { fontSize: 12, color: INK_SOFT, textAlign: "center", lineHeight: 1.6 },
+  coverInfo: { fontSize: 14, color: SOFT, textAlign: "center", marginTop: 4, letterSpacing: 0.5 },
+  coverNote: { fontSize: 12, color: SOFT, textAlign: "center", lineHeight: 1.6 },
 });
 
 type Props = { input: IntakeInput; cards: AllCardsResult; lite: LiteReport };
@@ -123,11 +127,11 @@ function PageHead({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-function Part({ label, text }: { label: string; text: string }) {
+function Part({ label, text, size = "md" }: { label: string; text: string; size?: "md" | "lg" | "xl" }) {
   return (
     <View wrap={false}>
-      <Text style={s.label}>{label}</Text>
-      <Text style={s.body}>{text}</Text>
+      <Text style={size === "md" ? s.label : s.labelLg}>{label}</Text>
+      <Text style={size === "md" ? s.body : size === "lg" ? s.bodyLg : s.bodyXl}>{text}</Text>
     </View>
   );
 }
@@ -278,7 +282,7 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
       <Page size="A4" style={s.page}>
         <PageHead title="타고난 기질과 행동 패턴" />
         <Highlight text={lite.core.highlight} />
-        <Part label="사고방식과 움직이게 하는 동기" text={lite.core.mindset} />
+        <Part label="생각하는 방식과 원동력" text={lite.core.mindset} />
         <Part label="강점이 지나칠 때" text={lite.core.strengthChain} />
         <Part label="관계와 갈등에서" text={lite.core.relationships} />
         <Part label="힘이 나는 환경" text={lite.core.environment} />
@@ -333,16 +337,16 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
           sub={`성격 ${P.nameKo} · 영혼 ${S.nameKo} · 올해 ${Y.nameKo}, 세 장을 함께 읽었어요.`}
         />
         <Highlight text={lite.combo.highlight} />
-        <Part label="일과 성장" text={lite.combo.work} />
-        <Part label="금전과 선택" text={lite.combo.money} />
+        <Part label="일과 성장" text={lite.combo.work} size="lg" />
+        <Part label="금전과 선택" text={lite.combo.money} size="lg" />
         <PageNo />
       </Page>
 
       {/* 7쪽: 기질과 올해의 카드가 만날 때 (2) */}
       <Page size="A4" style={s.page}>
         <PageHead title="타고난 기질과 올해의 카드가 만날 때" sub="관계, 그리고 나 자신" />
-        <Part label="인간관계와 연애" text={lite.combo.relationships} />
-        <Part label="나 자신과 내면의 변화" text={lite.combo.inner} />
+        <Part label="인간관계와 연애" text={lite.combo.relationships} size={lite.combo.consultNote ? "md" : "xl"} />
+        <Part label="나 자신과 내면의 변화" text={lite.combo.inner} size={lite.combo.consultNote ? "md" : "xl"} />
         {lite.combo.consultNote ? (
           <View style={[s.box, { marginTop: 16 }]} wrap={false}>
             <Text style={s.boxLabel}>상담에서 나눈 고민과 함께 보면</Text>
