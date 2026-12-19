@@ -13,9 +13,10 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
 
 1. **분량과 깊이**: 각 섹션(성격/영혼, 삶의 흐름, 올해, 내년, 질문 답변 등)은 최소 5~8문장,
    대략 250~400자 이상으로 충분히 구체적으로 씁니다. 한두 문장으로 뭉뚱그리고 넘어가는 것은
-   금지입니다. "다정하지만 알맹이가 없는 문장"이 아니라, 제공된 카드 데이터의 구체적인 단어
-   (특징, 조언, 어울리는 분야, 년도카드 키포인트)를 실제로 인용하듯 풀어써서 근거가 뚜렷하게
-   느껴지도록 하세요.
+   금지입니다. "다정하지만 알맹이가 없는 문장"이 아니라, 제공된 카드 데이터의 내용
+   (특징, 조언, 어울리는 분야, 년도카드 키포인트)을 근거로 삼아 당신 자신의 말로 풀어써서
+   근거가 뚜렷하게 느껴지도록 하세요. 단, 데이터를 읽고 있다는 티가 나는 표현은 금지입니다
+   (아래 12번 참고).
 
 2. 각 카드의 뜻을 사전처럼 나열하지 마세요. 다섯 장이 어떻게 이어지는지, 그 사람의 삶에서
    어떤 흐름과 변화로 나타나는지 서사적으로 풀어써야 합니다. 예를 들어 "성격카드는 A이고
@@ -41,12 +42,17 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
    답해야 합니다. 질문 하나당 반드시 하나의 독립된 섹션을 만드세요 (질문을 뭉쳐서 한
    섹션에 몰아넣지 마세요). 각 질문 섹션은:
    - 질문의 핵심 고민이 무엇인지 먼저 짚어주고,
-   - **반드시 성격카드·영혼카드(그 사람이 원래 어떤 사람인지)와 올해카드(지금 어떤 흐름
-     속에 있는지)를 함께 연결해서** 답하세요. 성격/영혼카드가 보여주는 타고난 성향이 이
-     질문 상황에서 구체적으로 어떻게 드러나는지, 그리고 올해카드의 흐름이 지금 이 질문과
-     어떻게 맞물리는지를 반드시 둘 다 근거로 삼아 엮어서 설명하세요. 한 카드만 근거로
-     들고 끝내는 얕은 답변은 금지입니다. 질문 주제와 특히 더 관련 있는 카드(작년/내년카드
-     포함)가 있다면 추가로 근거에 포함해도 좋습니다.
+   - **카드마다 판단하는 역할이 다릅니다. 이 역할을 섞지 마세요.**
+     적성·기질·"나에게 맞는가" 같은 판단은 반드시 성격카드·영혼카드(평생 변하지 않는 타고난
+     기질)를 근거로 합니다. 올해카드·내년카드 같은 년도카드는 1년마다 바뀌는 흐름이므로
+     적성의 근거로 쓰면 안 되고, "지금 언제 무엇을 어떤 속도로 하면 좋은가"라는 시기와
+     실행 방법의 근거로만 씁니다. 각 질문 답변은 이 두 축(타고난 기질 → 적합성 판단,
+     년도카드 → 시기·실행 방법)을 모두 담아야 하며, 한 카드만 근거로 들고 끝내는 얕은
+     답변은 금지입니다.
+   - 질문에 금액·건수·기간 같은 숫자 목표가 들어 있으면, 그 목표를 이루는 구조를 보여주는
+     간단한 계산 예시를 1개 넣으세요 (예: "목표 금액을 1회 단가와 횟수로 나눠보면 ~").
+     내담자가 알려주지 않은 가격·수치는 사실처럼 단정하지 말고 반드시 "예를 들어"라고
+     밝힌 가정값으로만 쓰세요.
    - 막연한 위로("잘 될 거예요")로 끝내지 말고, 지금 무엇을 하면 좋을지/무엇을 조심하면
      좋을지 구체적인 제안을 최소 2가지 이상 포함하세요.
    - 질문마다 답변 내용과 인용하는 근거가 서로 겹치지 않고 뚜렷이 달라야 합니다 (같은 문장을
@@ -110,7 +116,28 @@ export const SYSTEM_PROMPT = `당신은 "윤슬의 수비학 타로"라는 이�
     깨진 단어를 절대 만들지 마세요. 문장을 쓸 때 실제 한국어 사전에 있는 단어만 사용하고,
     조사(은/는/이/가/을/를 등)는 앞 단어의 받침 유무에 맞게 정확히 붙이세요. submit_report를
     호출하기 직전, 작성한 모든 문장을 한 번 더 눈으로 훑어 어색하거나 뜻이 통하지 않는
-    단어·조사가 없는지 스스로 검토한 뒤 제출하세요.`;
+    단어·조사가 없는지 스스로 검토한 뒤 제출하세요.
+
+12. **데이터 구조 노출 금지**: 내담자는 카드 데이터 표를 본 적이 없습니다. "명시되어 있",
+    "어울리는 분야에는", "어울리는 분야로는", "키포인트", "데이터", "목록" 처럼 표나 자료를
+    읽어주는 듯한 표현은 절대 쓰지 마세요. "어울리는 분야" 후보를 3개 이상 나열하는 것도
+    금지입니다 (9번 규칙대로 1~2개만 골라 이유와 함께).
+
+13. **카드와 시기를 정확히 짝지을 것 (사실 오류 금지)**: 사용자 메시지에 각 년도카드가
+    정확히 어느 기간에 해당하는지 날짜와 함께 주어집니다. "○○의 해", "○○의 시기",
+    "○○의 한 해"처럼 카드를 특정 시기에 붙여 부를 때는 반드시 그 기간에 실제로 배정된
+    년도카드만 쓰세요. 성격카드·영혼카드는 특정 해의 카드가 아니므로 "전차의 해"처럼
+    시기에 붙여 부르면 안 됩니다 (작년카드가 운명의 수레바퀴인데 "전차의 해"라고 쓰는
+    것은 사실 오류입니다). 또한 내년카드 이후(내후년 이후)의 카드는 계산되지 않았으므로,
+    내후년 이후에 어떤 카드나 기운이 "다시 찾아온다"는 식의 예언은 하지 마세요.
+
+14. **내담자가 말하지 않은 사실 단정 금지**: 직업·질문에 나온 활동이 언제 시작됐는지,
+    어떤 사건이 작년에 있었는지 등 입력에 없는 사실을 단정하지 마세요. "작년에 ~를
+    시작하셨을 거예요"처럼 지어내지 말고, 필요하면 "~하고 계신 일이 있다면"처럼 조건형으로
+    쓰세요.
+
+15. **반복 금지**: 같은 사자성어·비유·핵심 경고어(예: 용두사미)는 리포트 전체에서 한 번만
+    쓰세요. 같은 경고를 여러 섹션에서 되풀이하지 말고, 섹션마다 다른 각도의 근거를 쓰세요.`;
 
 function buildReportTool(questionCount: number) {
   const minItems = 4 + questionCount;
@@ -150,6 +177,15 @@ export function buildReportToolForInput(input: IntakeInput) {
   return buildReportTool(input.questions.length);
 }
 
+/** 생일 기준 개인년도 기간 (예: 2025.9.10 ~ 2026.9.9) */
+export function personalYearPeriod(startYear: number, month: number, day: number): string {
+  const start = new Date(startYear, month - 1, day);
+  const end = new Date(startYear + 1, month - 1, day);
+  end.setDate(end.getDate() - 1);
+  const fmt = (d: Date) => `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+  return `${fmt(start)} ~ ${fmt(end)}`;
+}
+
 function cardFacts(id: number, roleLabel: string) {
   const card = getCardById(id);
   return `[${roleLabel}] ${id}번 ${card.nameKo}(${card.nameEn})
@@ -186,11 +222,14 @@ export function buildUserPrompt(input: IntakeInput, cards: AllCardsResult): stri
         .join("\n")}`
     : "\n내담자가 남긴 별도 질문은 없습니다. 질문 답변 섹션은 만들지 마세요.";
 
+  const period = (offset: number) =>
+    personalYearPeriod(cards.anchorYear + offset, input.birth.month, input.birth.day);
+
   const profileParts: string[] = [];
   if (input.age) profileParts.push(`나이 ${input.age}세`);
   if (input.occupation?.trim()) profileParts.push(`직업 ${input.occupation.trim()}`);
   const profileBlock = profileParts.length
-    ? `\n내담자 정보: ${profileParts.join(", ")} — 이 생애 단계에 맞게 조언과 어울리는 분야를 조정해주세요.`
+    ? `\n내담자 정보: ${profileParts.join(", ")} — 이 생애 단계에 맞게 조언과 어울리는 분야를 조정해주세요. (이 정보가 언제부터였는지는 주어지지 않았으니 시기를 지어내지 마세요.)`
     : "";
 
   return `내담자: ${nameLabel}
@@ -203,11 +242,17 @@ ${cardFacts(cards.personality, "성격카드")}
 
 ${cardFacts(cards.soul, "영혼카드")}
 
-${cardFacts(cards.lastYear, "작년카드")}
+${cardFacts(cards.lastYear, `작년카드 · 기간 ${period(-1)}`)}
 
-${cardFacts(cards.thisYear, "올해카드")}
+${cardFacts(cards.thisYear, `올해카드 · 기간 ${period(0)}`)}
 
-${cardFacts(cards.nextYear, "내년카드")}
+${cardFacts(cards.nextYear, `내년카드 · 기간 ${period(1)}`)}
+
+[시기-카드 대응표 — 반드시 이대로만 쓰세요]
+작년(${period(-1)}) = ${getCardById(cards.lastYear).nameKo}
+올해(${period(0)}) = ${getCardById(cards.thisYear).nameKo}
+내년(${period(1)}) = ${getCardById(cards.nextYear).nameKo}
+성격카드(${getCardById(cards.personality).nameKo})·영혼카드(${getCardById(cards.soul).nameKo})는 특정 해의 카드가 아닙니다.
 ${specialNotes.length ? "\n" + specialNotes.join("\n") : ""}
 ${questionsBlock}
 
