@@ -75,21 +75,21 @@ export const FIELD_LABELS: Record<string, string> = {
   "summary.2": "한눈에 보기 ③ 올해의 핵심 메시지",
   relation: "두 카드의 관계",
   "core.highlight": "기질 페이지 핵심 문장",
-  "core.mindset": "사고방식과 동기",
+  "core.mindset": "생각하는 방식과 원동력",
   "core.strengthChain": "강점이 지나칠 때",
   "core.relationships": "관계와 갈등에서",
   "core.environment": "힘이 나는 환경",
   "year.theme": "올해의 핵심 테마",
   "year.energyTraits": "활용할 에너지(짧은 이름)",
   "year.energyNote": "활용할 에너지 설명",
-  "year.excessTraits": "주의할 과도한 성향(짧은 이름)",
-  "year.excessNote": "주의할 과도한 성향 설명",
+  "year.excessTraits": "지나칠 때 주의할 점(짧은 이름)",
+  "year.excessNote": "지나칠 때 주의할 점 설명",
   "combo.highlight": "조합 페이지 핵심 문장",
   "combo.work": "일과 성장",
   "combo.money": "금전과 선택",
   "combo.relationships": "인간관계와 연애",
   "combo.inner": "나 자신과 내면의 변화",
-  "combo.consultNote": "상담에서 나눈 고민과 함께",
+  "combo.consultNote": "오늘의 고민과 연결해 보면",
   "actions.0": "실천 1",
   "actions.1": "실천 2",
   "actions.2": "실천 3",
@@ -249,6 +249,55 @@ const STOCK_EXPRESSIONS = [
   "한결같",
 ];
 
+/**
+ * 번역문·보고서처럼 딱딱하거나 어색한 표현 (실제 생성본에서 나온 예).
+ * 문체 검사는 이 표 하나로 모은다(희정님 v3.1의 추가 패턴 포함). 카드가 같다는 설명처럼 정상적인 해석 문장은 막지 않도록
+ * 문제가 된 구절만 정확히 잡는다. 둘째 값은 AI에게 보여 주는 바꾸기 예시.
+ */
+const STIFF_PHRASES: [RegExp, string][] = [
+  [/살아나는 편/, "\"~이 살아나는 편이에요\" → \"~할 때 능력이 잘 드러나요\""],
+  [/쥐고|움켜/, "\"일을 쥐고\" → \"일을 맡고\""],
+  [/얹히|얹혀|얹으/, "\"새 일이 얹히면\" → \"새 일이 더해지면\""],
+  [/올라오기 쉬|올라오는 편/, "\"조급함이 올라오기 쉬워요\" → \"마음이 급해지기 쉬워요\""],
+  [/현장형|실무형|관계형|성장형/, "\"현장형 환경\" → \"직접 움직이며 일할 수 있는 환경\""],
+  [/시비 (?:판정|가르기)|시비를 가/, "\"성급한 시비 판정\" → \"옳고 그름을 서둘러 가리는 것\""],
+  [/끼우면|끼워 넣|끼워 두/, "\"사전 점검을 한 번 끼우면\" → \"시작하기 전에 한 번 더 살펴보면\""],
+  [/요구가 담겨|요구하는 (해|흐름|시기)|요구(하고|해요|합니다|한다)/, "\"카드의 흐름에는 요구가 담겨 있어요\" → \"올해는 ~하기 좋은 흐름이에요\""],
+  [/사전 점검|사후 점검/, "\"사전 점검\" → \"시작하기 전에 살펴보기\""],
+  [/힘이 나는 편/, "\"~할 때 힘이 나는 편이에요\" → \"~할 때 능력이 잘 드러나요\""],
+  [/같은 방향(에서|으로) 강조/, "\"같은 방향에서 강조돼요\" → \"겉과 속에서 함께 나타나기 쉬워요\""],
+  [/행동이 먼저 움직/, "\"행동이 먼저 움직여요\" → \"생각보다 행동이 앞서요\""],
+  [/힘이 (?:덜 )?나뉘/, "\"힘이 나뉘어요\" → \"하나하나에 쏟을 시간이 줄어요\""],
+  [/(?:더 )?단단한 방향으로 쓰/, "\"단단한 방향으로 쓰여요\" → \"~하는 데 도움이 돼요\""],
+  [/선택의 재료/, "\"선택의 재료가 돼요\" → \"결정할 때 참고가 돼요\""],
+  [/보는 연습이 과제|연습이 (올해의 )?과제/, "\"~을 보는 연습이 과제예요\" → \"올해는 ~해 보면 좋아요\""],
+  [/전차의 결을 닮/, "\"전차의 결을 닮은 속도\" → \"전차처럼 앞으로 나아가는 힘\""],
+  [/속도가 자연스럽게 느껴/, "\"속도가 자연스럽게 느껴져요\" → \"빠르게 움직이는 것이 편해요\""],
+  [/조화를 맞추는 힘/, "\"조화를 맞추는 힘\" → \"서로 다른 입장을 조율하는 힘\""],
+];
+
+/** 생활을 지나치게 제한하는 지시형 표현. "~할 때에만"처럼 조건을 설명하는 문장은 지시가 아니므로 제외한다 */
+const DIRECTIVE = /반드시|(?:뒤|후)에만|해야 (?:해요|합니다|한다|돼요)|하지 마세요|절대(?!적)/;
+/** 실천 사항에서 순서·범위를 강제하는 표현(희정님 v3.1) */
+const ACTION_FORCED = /조건 부분만|서명 전에.{0,15}만 따로 소리 내어/;
+/** 마무리에서 되풀이하지 않을 주의·교정 표현. "확인"·"경계"는 일반 단어라 제외한다 */
+const CLOSING_CAUTION = /주의|조심|점검|피하|않도록|지나치/;
+
+/** 고치라는 말(행동 교정 지침)이 리포트 전체에서 너무 많으면 질책처럼 읽힌다 */
+const CORRECTIVE = /점검|확인|주의|살펴/g;
+const CORRECTIVE_MAX = 6;
+
+/** 생활 영역마다 되풀이되기 쉬운 조언 주제 */
+const REPEAT_TOPICS: [RegExp, string][] = [
+  [/계약|서류/, "계약·서류"],
+  [/지출|비용|소비/, "지출·비용"],
+  [/점검|확인/, "점검·확인"],
+  [/성급|서두르|서둘러/, "서두르지 않기"],
+];
+
+/** 관계 해석을 일반론으로 끝내는 표현 */
+const GENERIC_RELATION = /이야기를\s?(끝까지|잘|충분히)\s?듣|성급하게 판단하지|섣불리 판단|경청/;
+
 const COLLOQUIAL = [/잖아요/, /거든요/, /랍니다/, /[ㅋㅎ]{2,}/, /했죠[.?!]/];
 
 /** 결과를 보장하거나, 사건·질병·관계 결과를 확정하는 표현 */
@@ -275,7 +324,8 @@ const GENERIC_ADVICE: [RegExp, string][] = [
 ];
 
 /** 카드 자료나 상담 내용에 근거가 없으면 덧붙이지 않는 주제 */
-const HEALTH_WORDS = ["건강", "수면", "운동", "식사", "식단", "병원", "피로", "질병", "안전사고"];
+const HEALTH_WORDS = ["건강", "수면", "운동", "식사", "식단", "병원", "피로", "질병", "안전사고", "해로운 습관", "몸 관리", "신체", "컨디션", "휴식"];
+const BODY_WORD = /(?<![가-힣])몸(과|을|이|의|도|은)?(?![가-힣])/;
 const MONEY_WORDS = ["지출", "소비", "저축", "투자", "재정", "금전", "돈", "계약", "대출"];
 
 /** 두 글자 직업 이름 중 일상어와 겹치지 않는 것만 검사한다(상담·돌봄·교육·기획 같은 말은 제외) */
@@ -326,11 +376,13 @@ export function findLiteIssues(report: LiteReport, input: IntakeInput, cards: Al
   const Y = getCardById(cards.thisYear);
   const involved = [...new Map([P, S, Y].map((c) => [c.id, c])).values()];
 
-  // 라이트 문체 검수. 직접 치환하지 않고 기존 부분 교정 경로로 보낸다.
+  // 라이트 문체 검수. 직접 치환하지 않고 기존 부분 교정 경로로 보낸다(고칠 항목만 다시 쓰게 한다).
+  for (const [re, hint] of STIFF_PHRASES) {
+    const hit = fields.find(([, t]) => re.test(t));
+    if (hit) add(`어색한 표현 "${hit[1].match(re)![0]}"이 있어요. 누가 어떤 행동을 하는지 쉬운 말로, 상담사가 말하듯 자연스럽게 바꿔주세요(예: ${hint}).`, hit[0]);
+  }
   for (const [field, value] of fields) {
-    const awkward = value.match(/시비 (?:가르기|판정)|전차의 결을 닮|속도가 자연스럽게 느껴|같은 방향에서 강조|행동이 먼저 움직|선택의 재료가|더 단단한 방향으로 쓰|조화를 맞추는 힘|힘이 (?:덜 )?나뉘어/);
-    if (awkward) add(`“${awkward[0]}” 대신 누가 어떤 행동을 하는지 쉬운 말로 써주세요.`, field);
-    if (field.startsWith("actions.") && /(?:끝낸|마친) 뒤에만|조건 부분만|서명 전에.{0,15}만 따로 소리 내어/.test(value))
+    if (field.startsWith("actions.") && ACTION_FORCED.test(value))
       add("순서를 강제하거나 일부만 확인하도록 하지 말고 스스로 선택할 수 있는 행동을 제안하세요.", field);
   }
 
@@ -353,9 +405,9 @@ export function findLiteIssues(report: LiteReport, input: IntakeInput, cards: Al
   const allKeywords = new Set(CARD_DATA.flatMap((c) => c.keywords));
   for (const t of report.year.excessTraits) {
     if (allKeywords.has(t)) {
-      add(`주의할 과도한 성향에 카드 키워드("${t}") 자체를 넣었어요. 키워드가 지나칠 때의 모습(예: "지나치게 엄격한 기준")으로 이름 붙여주세요.`, "year.excessTraits");
+      add(`지나칠 때 주의할 점에 카드 키워드("${t}") 자체를 넣었어요. 키워드가 지나칠 때의 모습(예: "지나치게 엄격한 기준")으로 이름 붙여주세요.`, "year.excessTraits");
     } else if (t.length < 3 || t.length > 14) {
-      add(`주의할 과도한 성향 "${t}"은(는) 3~14자의 짧은 이름으로 써주세요.`, "year.excessTraits");
+      add(`지나칠 때 주의할 점 "${t}"은(는) 3~14자의 짧은 이름으로 써주세요.`, "year.excessTraits");
     }
   }
 
@@ -363,7 +415,7 @@ export function findLiteIssues(report: LiteReport, input: IntakeInput, cards: Al
     if (t.length < 3 || t.length > 14) add(`활용할 에너지 "${t}"은(는) 3~14자의 짧은 이름으로 써주세요.`, "year.energyTraits");
   }
   if (report.year.energyTraits.some((t) => report.year.excessTraits.includes(t))) {
-    add("활용할 에너지와 주의할 과도한 성향에 같은 이름이 있어요. 긍정적인 면과 지나칠 때의 모습으로 나눠주세요.", "year.excessTraits");
+    add("활용할 에너지와 지나칠 때 주의할 점에 같은 이름이 있어요. 긍정적인 면과 지나칠 때의 모습으로 나눠주세요.", "year.excessTraits");
   }
 
   // 3) 두 카드의 관계
@@ -498,10 +550,11 @@ export function findLiteIssues(report: LiteReport, input: IntakeInput, cards: Al
     .map((c) => [c.keywords.join(" "), c.traits.join(" "), c.advice, c.yearCardTheme.title, c.yearCardTheme.keyPoints.join(" ")].join(" "))
     .join(" ");
   const grounded = (w: string) => cardText.includes(w) || consultText.includes(w);
+  // 건강·몸·습관은 카드 자료에 있어도 쓰지 않는다(AI에게도 넘기지 않는다). 상담에서 내담자가 직접 꺼낸 경우만 예외.
   for (const [f, t] of fields) {
-    const w = HEALTH_WORDS.find((x) => t.includes(x) && !grounded(x));
+    const w = HEALTH_WORDS.find((x) => t.includes(x) && !consultText.includes(x)) ?? (BODY_WORD.test(t.replace(/몸을 맡기/g, "")) && !/몸/.test(consultText) ? "몸" : undefined);
     if (w) {
-      add(`"${w}" 이야기는 이 카드들과 상담 내용에서 나온 것이 아니에요. 빼주세요.`, f);
+      add(`"${w}" 이야기는 내담자가 꺼낸 내용이 아니에요. 건강·몸·생활 습관 이야기는 빼고, 가치관이나 선택에 대한 이야기로 바꿔주세요.`, f);
       break;
     }
   }
@@ -526,9 +579,51 @@ export function findLiteIssues(report: LiteReport, input: IntakeInput, cards: Al
     );
   }
 
+  // 12-2) 문체·정서 균형: 반복 표현, 교정 지침의 과다, 영역 간 같은 조언, 관계 일반론, 지시형, 마무리
+  const himCount = (allText.match(/힘이 나|힘이 돼/g) ?? []).length;
+  if (himCount > 1) add(`"힘이 나다/힘이 되다"가 ${himCount}번 나와요. 한 번만 쓰고 나머지는 무엇이 어떻게 좋아지는지 구체적으로 바꿔주세요.`);
+  const cardNames = new Set(CARD_DATA.map((c) => c.nameKo));
+  for (const kw of new Set(involved.flatMap((c) => c.keywords))) {
+    if (cardNames.has(kw)) continue;
+    const n = allText.split(kw).length - 1;
+    if (n > 5) {
+      add(`카드 키워드 "${kw}"가 ${n}번 나와요(5번 이하). 같은 특성을 되풀이하기보다 동기·가치관·문제 해결 방식·감정·스트레스 상황처럼 다른 관점으로 바꿔주세요.`);
+    }
+  }
+  for (const [f, t] of fields) {
+    const m = t.match(DIRECTIVE);
+    if (m) add(`"${m[0]}"처럼 생활을 지나치게 제한하는 지시형 표현이 있어요. 내담자가 상황에 맞게 고를 수 있는 제안으로 바꿔주세요.`, f);
+  }
+  if (CLOSING_CAUTION.test(report.closing)) {
+    add("마무리 메시지에 주의점이나 고칠 점이 다시 나와요. 기질이 올해 어떤 자원이 될 수 있는지, 무엇을 중요하게 여길지 생각해 보게 하는 내용으로 바꿔주세요.", "closing");
+  }
+  const corrective = (allText.match(CORRECTIVE) ?? []).length;
+  if (corrective > CORRECTIVE_MAX) {
+    add(
+      `"점검·확인·주의·살펴" 같은 고치라는 말이 ${corrective}번 나와요(${CORRECTIVE_MAX}번 이하). ` +
+        "고칠 점을 나열하기보다 그 기질이 왜 그렇게 움직이는지, 무엇을 잘하는지를 이해하는 문장으로 일부를 바꿔주세요."
+    );
+  }
+  const areaFields = ["combo.work", "combo.money", "combo.relationships", "combo.inner", "combo.consultNote", "actions.0", "actions.1", "actions.2"];
+  for (const [re, label] of REPEAT_TOPICS) {
+    const where = areaFields.filter((f) => re.test(String(getField(report, f) ?? "")));
+    if (where.length >= 3) {
+      add(`"${label}" 이야기가 ${where.map((f) => FIELD_LABELS[f]).join(", ")}에 반복돼요. 가장 알맞은 한 곳에만 두고, 나머지 영역은 그 영역만의 관점으로 써주세요.`);
+    }
+  }
+  if (GENERIC_RELATION.test(report.combo.relationships)) {
+    add(
+      "인간관계와 연애를 \"이야기를 잘 들으라\", \"성급하게 판단하지 말라\" 같은 일반 조언으로 썼어요. 이 조합이 관계에서 중요하게 여기는 것, 요구를 표현하는 방식, 기대가 어긋날 때의 반응, 경계 중 관련 있는 것을 써주세요.",
+      "combo.relationships"
+    );
+  }
+  const PEOPLE_SELF = /사람|동료|친구|가족|상대|선배|대화|말하|말로|묻기|요청|부탁|함께|마음|스스로|좋아하|즐거|감정/;
+  if (!report.actions.some((a) => PEOPLE_SELF.test(a))) {
+    add("실천 사항 세 가지가 모두 일·계획 관리에 몰려 있어요. 이 조합과 관련 있으면 하나는 관계나 자기 이해에 관한 행동으로 바꿔주세요.", "actions.2");
+  }
   // 13) 반복: 요약·실천 사항이 본문 문장을 그대로 옮기지 않는다
   const bodyCompact = fields
-    .filter(([f]) => !/^(summary|actions)\./.test(f))
+    .filter(([f]) => !/^(summary|actions)\./.test(f) && f !== "closing")
     .map(([, t]) => t)
     .join(" ")
     .replace(/\s/g, "");
@@ -538,7 +633,7 @@ export function findLiteIssues(report: LiteReport, input: IntakeInput, cards: Al
     for (let i = 0; i + 12 <= c.length; i += 3) out.push(c.slice(i, i + 12));
     return out;
   };
-  [...report.summary.map((t, i) => [`summary.${i}`, t]), ...report.actions.map((t, i) => [`actions.${i}`, t])].forEach(([f, t]) => {
+  [...report.summary.map((t, i) => [`summary.${i}`, t]), ...report.actions.map((t, i) => [`actions.${i}`, t]), ["closing", report.closing]].forEach(([f, t]) => {
     if (windows(t).some((w) => bodyCompact.includes(w))) add(`${FIELD_LABELS[f]}이(가) 본문 문장을 거의 그대로 옮겼어요. 새로운 표현으로 써주세요.`, f);
   });
   if (new Set(report.actions).size < report.actions.length) add("실천 사항에 같은 항목이 있어요. 서로 다른 세 가지로 써주세요.");

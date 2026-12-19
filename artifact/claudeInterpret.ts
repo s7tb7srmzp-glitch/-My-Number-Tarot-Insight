@@ -13,6 +13,7 @@ import {
   applyLitePatch,
   buildLiteFallback,
   findLiteIssues,
+  hasConsult,
   formatIssues,
   liteToSections,
   normalizeLite,
@@ -420,6 +421,11 @@ async function getLiteViaClaude(
         console.error("부분 수정 재요청 실패, 이전 결과를 사용합니다:", retryError);
         break;
       }
+    }
+    // 상담 정보가 입력되지 않았으면 맞춤형 상담 문단은 어떤 경우에도 싣지 않는다(마지막 안전장치).
+    if (!hasConsult(input.consult) && lite.combo.consultNote) {
+      lite = { ...lite, combo: { ...lite.combo, consultNote: undefined } };
+      issues = check(lite);
     }
     const warnings = [...dataProblems, ...issues.map((i) => (i.field ? `[${i.field}] ${i.message}` : i.message))];
     return packResult(lite, true, warnings, JSON.stringify(lite).length);

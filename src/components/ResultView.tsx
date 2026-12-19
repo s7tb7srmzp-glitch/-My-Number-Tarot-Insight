@@ -75,7 +75,7 @@ function LiteBody({ report, cards, input }: { report: LiteReport; cards: AllCard
           <br />
           영혼카드 · {ROLE_SOUL}
         </p>
-        <Part label={same ? "두 카드가 같을 때" : "두 카드의 관계"} text={report.relation} />
+        <Part label={same ? "두 카드에 공통으로 나타나는 기질" : "두 카드의 관계"} text={report.relation} />
       </div>
 
       <div className={card}>
@@ -104,7 +104,7 @@ function LiteBody({ report, cards, input }: { report: LiteReport; cards: AllCard
             <p className="mt-1 leading-relaxed text-ink">{report.year.energyNote}</p>
           </div>
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
-            <p className="text-xs text-rose-600">주의할 과도한 성향</p>
+            <p className="text-xs text-rose-600">지나칠 때 주의할 점</p>
             <p className="font-medium text-ink">{report.year.excessTraits.join(" · ")}</p>
             <p className="mt-1 leading-relaxed text-ink">{report.year.excessNote}</p>
           </div>
@@ -118,7 +118,7 @@ function LiteBody({ report, cards, input }: { report: LiteReport; cards: AllCard
         <Part label="금전과 선택" text={report.combo.money} />
         <Part label="인간관계와 연애" text={report.combo.relationships} />
         <Part label="나 자신과 내면의 변화" text={report.combo.inner} />
-        {report.combo.consultNote && <Part label="상담에서 나눈 고민과 함께 보면" text={report.combo.consultNote} />}
+        {report.combo.consultNote && <Part label="오늘의 고민과 연결해 보면" text={report.combo.consultNote} />}
       </div>
 
       <div className={card}>
