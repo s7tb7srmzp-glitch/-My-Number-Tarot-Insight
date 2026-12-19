@@ -15,7 +15,9 @@ import {
   SAND_BG,
   SAND_LINE,
   INK,
+  INK_SOFT,
   INK_DEEP,
+  META_GRAY,
 } from "./ReportDocument";
 
 /**
@@ -28,8 +30,6 @@ import {
  */
 
 const PINK_BG = "#F7ECEA";
-/** 보조 글자색: 기존 INK_SOFT(#7A6A5F)보다 진하게 해서 아이보리 배경 위 명도 대비를 높였다 */
-const SOFT = "#5C4E45";
 const BODY = 15.5;
 const SMALL = 13;
 
@@ -44,16 +44,12 @@ const s = StyleSheet.create({
     fontSize: BODY,
     lineHeight: 1.7,
   },
-  head: { fontSize: 11.5, letterSpacing: 2, color: ROSE_DARK, marginBottom: 5 },
+  head: { fontSize: 11.5, letterSpacing: 2, color: ROSE, marginBottom: 5 },
   h1: { fontSize: 22, fontWeight: "bold", color: INK_DEEP, lineHeight: 1.35 },
-  sub: { fontSize: SMALL, color: SOFT, marginTop: 4, lineHeight: 1.55 },
+  sub: { fontSize: SMALL, color: INK_SOFT, marginTop: 4, lineHeight: 1.55 },
   rule: { borderBottomWidth: 1, borderBottomColor: SAND_LINE, marginTop: 10, marginBottom: 14 },
   label: { fontSize: 14.5, fontWeight: "bold", color: ROSE_DARK, marginTop: 10, marginBottom: 2 },
   body: { fontSize: BODY, color: INK, lineHeight: 1.65 },
-  /** 정보량이 적은 쪽(6·7쪽)은 글자와 행간을 키워 여백을 줄이고 읽기 쉽게 한다 */
-  bodyLg: { fontSize: 17, color: INK, lineHeight: 1.85 },
-  bodyXl: { fontSize: 17.5, color: INK, lineHeight: 1.9 },
-  labelLg: { fontSize: 15.5, fontWeight: "bold", color: ROSE_DARK, marginTop: 16, marginBottom: 4 },
   highlight: {
     backgroundColor: PINK_BG,
     borderLeftWidth: 3,
@@ -66,7 +62,7 @@ const s = StyleSheet.create({
   box: { borderWidth: 1, borderColor: SAND_LINE, backgroundColor: "#FFFFFF", paddingVertical: 10, paddingHorizontal: 12 },
   boxLabel: { fontSize: 12.5, fontWeight: "bold", color: ROSE_DARK, marginBottom: 3 },
   small: { fontSize: SMALL, color: INK, lineHeight: 1.55 },
-  smallSoft: { fontSize: SMALL, color: SOFT, lineHeight: 1.55 },
+  smallSoft: { fontSize: SMALL, color: INK_SOFT, lineHeight: 1.55 },
   smallRose: { fontSize: SMALL, color: ROSE_DARK, lineHeight: 1.55 },
   summaryBox: {
     borderWidth: 1,
@@ -90,9 +86,9 @@ const s = StyleSheet.create({
     position: "absolute",
     bottom: 24,
     left: 42,
-    right: 42,
+    width: 510, height: 21, lineHeight: 1.2,
     fontSize: 11,
-    color: SOFT,
+    color: INK_SOFT,
     textAlign: "center",
   },
   // 표지
@@ -100,21 +96,11 @@ const s = StyleSheet.create({
   coverHead: { fontSize: 13, letterSpacing: 3, color: ROSE_DARK, textAlign: "center" },
   coverTitle: { fontFamily: "NanumMyeongjo", fontWeight: "bold", color: INK_DEEP, textAlign: "center", marginTop: 14 },
   coverSubtitle: { fontFamily: "NanumMyeongjo", fontSize: 18, color: ROSE_DARK, textAlign: "center", marginTop: 12 },
-  coverInfo: { fontSize: 14, color: SOFT, textAlign: "center", marginTop: 4, letterSpacing: 0.5 },
-  coverNote: { fontSize: 12, color: SOFT, textAlign: "center", lineHeight: 1.6 },
+  coverInfo: { fontSize: 14, color: META_GRAY, textAlign: "center", marginTop: 4, letterSpacing: 0.5 },
+  coverNote: { fontSize: 12, color: INK_SOFT, textAlign: "center", lineHeight: 1.6 },
 });
 
 type Props = { input: IntakeInput; cards: AllCardsResult; lite: LiteReport };
-
-function PageNo() {
-  return (
-    <Text
-      style={s.footer}
-      fixed
-      render={({ pageNumber, totalPages }) => `윤슬의 기질 연구소 · 수비학 타로 리포트   ${pageNumber} / ${totalPages}`}
-    />
-  );
-}
 
 function PageHead({ title, sub }: { title: string; sub?: string }) {
   return (
@@ -127,11 +113,11 @@ function PageHead({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-function Part({ label, text, size = "md" }: { label: string; text: string; size?: "md" | "lg" | "xl" }) {
+function Part({ label, text }: { label: string; text: string }) {
   return (
     <View wrap={false}>
-      <Text style={size === "md" ? s.label : s.labelLg}>{label}</Text>
-      <Text style={size === "md" ? s.body : size === "lg" ? s.bodyLg : s.bodyXl}>{text}</Text>
+      <Text style={s.label}>{label}</Text>
+      <Text style={s.body}>{text}</Text>
     </View>
   );
 }
@@ -213,10 +199,9 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
           </View>
         ))}
         <Text style={[s.smallSoft, { marginTop: 4 }]}>
-          카드가 보여주는 것은 경향이에요. 내 경험과 비교해서 맞는 부분과 다른 부분을 가려 읽어 주세요. 다음 쪽부터
-          카드와 함께 하나씩 풀어 드릴게요.
+          내 경험과 닮은 점도, 다른 점도 있을 거예요. 다음 쪽부터 카드와 함께 하나씩 풀어 드릴게요.
         </Text>
-        <PageNo />
+        <Text style={s.footer} fixed>윤슬의 기질 연구소　·　2 / 8</Text>
       </Page>
 
       {/* 3쪽: 나를 구성하는 두 가지 카드 */}
@@ -272,21 +257,21 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
           </View>
         )}
         <View wrap={false}>
-          <Text style={s.label}>{same ? "두 카드가 같을 때" : "두 카드의 관계"}</Text>
+          <Text style={s.label}>{same ? "두 카드에 공통으로 나타나는 기질" : "두 카드의 관계"}</Text>
           <Text style={s.body}>{lite.relation}</Text>
         </View>
-        <PageNo />
+        <Text style={s.footer} fixed>윤슬의 기질 연구소　·　3 / 8</Text>
       </Page>
 
       {/* 4쪽: 타고난 기질과 행동 패턴 */}
       <Page size="A4" style={s.page}>
         <PageHead title="타고난 기질과 행동 패턴" />
         <Highlight text={lite.core.highlight} />
-        <Part label="생각하는 방식과 원동력" text={lite.core.mindset} />
+        <Part label="사고방식과 움직이게 하는 동기" text={lite.core.mindset} />
         <Part label="강점이 지나칠 때" text={lite.core.strengthChain} />
         <Part label="관계와 갈등에서" text={lite.core.relationships} />
         <Part label="힘이 나는 환경" text={lite.core.environment} />
-        <PageNo />
+        <Text style={s.footer} fixed>윤슬의 기질 연구소　·　4 / 8</Text>
       </Page>
 
       {/* 5쪽: 올해의 카드 */}
@@ -318,7 +303,7 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
             <Text style={s.small}>{lite.year.energyNote}</Text>
           </View>
           <View style={[s.box, { flex: 1, backgroundColor: PINK_BG, borderColor: "#E6C9C4" }]}>
-            <Text style={s.boxLabel}>주의할 과도한 성향</Text>
+            <Text style={s.boxLabel}>지나칠 때 주의할 점</Text>
             <Text style={s.kwWords}>{lite.year.excessTraits.join(" · ")}</Text>
             <Text style={s.small}>{lite.year.excessNote}</Text>
           </View>
@@ -327,7 +312,7 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
           <Text style={s.boxLabel}>카드 그림과 상징</Text>
           <SymbolText id={Y.id} />
         </View>
-        <PageNo />
+        <Text style={s.footer} fixed>윤슬의 기질 연구소　·　5 / 8</Text>
       </Page>
 
       {/* 6쪽: 기질과 올해의 카드가 만날 때 (1) */}
@@ -337,23 +322,23 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
           sub={`성격 ${P.nameKo} · 영혼 ${S.nameKo} · 올해 ${Y.nameKo}, 세 장을 함께 읽었어요.`}
         />
         <Highlight text={lite.combo.highlight} />
-        <Part label="일과 성장" text={lite.combo.work} size="lg" />
-        <Part label="금전과 선택" text={lite.combo.money} size="lg" />
-        <PageNo />
+        <Part label="일과 성장" text={lite.combo.work} />
+        <Part label="금전과 선택" text={lite.combo.money} />
+        <Text style={s.footer} fixed>윤슬의 기질 연구소　·　6 / 8</Text>
       </Page>
 
       {/* 7쪽: 기질과 올해의 카드가 만날 때 (2) */}
       <Page size="A4" style={s.page}>
         <PageHead title="타고난 기질과 올해의 카드가 만날 때" sub="관계, 그리고 나 자신" />
-        <Part label="인간관계와 연애" text={lite.combo.relationships} size={lite.combo.consultNote ? "md" : "xl"} />
-        <Part label="나 자신과 내면의 변화" text={lite.combo.inner} size={lite.combo.consultNote ? "md" : "xl"} />
+        <Part label="인간관계와 연애" text={lite.combo.relationships} />
+        <Part label="나 자신과 내면의 변화" text={lite.combo.inner} />
         {lite.combo.consultNote ? (
           <View style={[s.box, { marginTop: 16 }]} wrap={false}>
-            <Text style={s.boxLabel}>상담에서 나눈 고민과 함께 보면</Text>
+            <Text style={s.boxLabel}>오늘의 고민과 연결해 보면</Text>
             <Text style={[s.body, { fontSize: 15.5 }]}>{lite.combo.consultNote}</Text>
           </View>
         ) : null}
-        <PageNo />
+        <Text style={s.footer} fixed>윤슬의 기질 연구소　·　7 / 8</Text>
       </Page>
 
       {/* 8쪽: 나를 위한 실천 가이드 */}
@@ -389,7 +374,7 @@ export default function LiteReportDocument({ input, cards, lite }: Props) {
           </Text>
         </View>
         <Text style={[s.smallSoft, { marginTop: 10, fontSize: 12 }]}>{DISCLAIMER}</Text>
-        <PageNo />
+        <Text style={s.footer} fixed>윤슬의 기질 연구소　·　8 / 8</Text>
       </Page>
     </Document>
   );
