@@ -177,4 +177,19 @@ describe("findReportIssues — 7차 리포트(가족 시험본)에서 나온 문
     const issues = findReportIssues([sec("올해는 속도를 늦추고 정리하는 시간이 어울려요.")], "마무리", cards);
     expect(issues.some((i) => i.includes("자료를 읽어주는"))).toBe(false);
   });
+
+  it("본문의 줄표와 '단순히 ~가 아니라' 구문을 잡는다", () => {
+    const issues = findReportIssues(
+      [sec("올해는 속도가 아니라 방향이 문제예요 — 천천히 가세요."), sec("단순히 쉬는 시간이 아니라 정리하는 시간이에요.")],
+      "마무리",
+      cards
+    );
+    expect(issues.some((i) => i.includes("줄표"))).toBe(true);
+    expect(issues.some((i) => i.includes("부정했다가 뒤집는"))).toBe(true);
+  });
+
+  it("평범한 '~가 아니라' 문장은 AI 습관 검사에 걸리지 않는다", () => {
+    const issues = findReportIssues([sec("올해는 속도가 아니라 방향을 보는 해예요.")], "마무리", cards);
+    expect(issues.some((i) => i.includes("부정했다가") || i.includes("줄표"))).toBe(false);
+  });
 });
